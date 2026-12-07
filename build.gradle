@@ -1,0 +1,27 @@
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'dev.srikar'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+application {
+    mainClass = 'dev.srikar.eventmesh.EventMeshCli'
+}
+
+tasks.register('runTests', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.srikar.eventmesh.EventMeshTest'
+}
+
+tasks.named('test') {
+    enabled = false // The repository uses a dependency-free executable test harness.
+}
