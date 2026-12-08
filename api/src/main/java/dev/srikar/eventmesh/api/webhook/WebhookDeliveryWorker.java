@@ -1,7 +1,5 @@
 package dev.srikar.eventmesh.api.webhook;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URI;
 import java.security.GeneralSecurityException;
@@ -13,19 +11,16 @@ import org.springframework.stereotype.Component;
 @Component
 public final class WebhookDeliveryWorker {
     private static final int MAX_ATTEMPTS = 8;
-    private static final Duration BASE_BACKOFF = Duration.ofSeconds(5);
     private static final Duration LEASE = Duration.ofSeconds(20);
     private final WebhookStore store;
     private final WebhookSecretCipher cipher;
     private final WebhookTransport transport;
-    private final ObjectMapper mapper;
 
     public WebhookDeliveryWorker(WebhookStore store, WebhookSecretCipher cipher,
-                                 WebhookTransport transport, ObjectMapper mapper) {
+                                 WebhookTransport transport) {
         this.store = store;
         this.cipher = cipher;
         this.transport = transport;
-        this.mapper = mapper;
     }
 
     public record Envelope(String id, String tenantId, String eventType, String payload, Instant createdAt) { }
@@ -40,10 +35,6 @@ public final class WebhookDeliveryWorker {
             WebhookDeliveryClaim claim = optional.get();
             attempted++;
             Outcome outcome = send(claim);
-            if (outcome.status() == WebhookDeliveryStatus.RETRY_SCHEDULED
-                    && claim.attempts() + 1 >= MAX_ATTEMPTS) {
-                outcome = Outcome.dead(outcome.httpStatus(), "retry budget exhausted");
-            }
             if (outcome.status() == WebhookDeliveryStatus.RETRY_SCHEDULED
                     && claim.attempts() + 1 >= MAX_ATTEMPTS) {
                 outcome = Outcome.dead(outcome.httpStatus(), "retry budget exhausted");
@@ -67,8 +58,8 @@ public final class WebhookDeliveryWorker {
         Integer status = null;
         try {
             byte[] secret = cipher.decrypt(claim.encryptedSecret());
-            String body = mapper.writeValueAsString(new Envelope(claim.eventId().toString(),
-                    claim.tenantId(), claim.eventType(), claim.payload(), claim.eventCreatedAt()));
+            String body = serialize(new Envelope(claim.eventId().toString(), claim.tenantId(),
+                    claim.eventType(), claim.payload(), claim.eventCreatedAt()));
             long timestamp = Instant.now().getEpochSecond();
             var headers = Map.of(
                     "Content-Type", "application/json",
@@ -84,7 +75,7 @@ public final class WebhookDeliveryWorker {
                     "HTTP " + status) : Outcome.dead(status, "HTTP " + status);
         } catch (UnsafeWebhookDestinationException unsafe) {
             return Outcome.dead(status, "unsafe webhook destination");
-        } catch (GeneralSecurityException | JsonProcessingException permanent) {
+        } catch (GeneralSecurityException permanent) {
             return Outcome.dead(status, "webhook preparation failed");
         } catch (IOException transientFailure) {
             return Outcome.retry(status, delay(claim.attempts(), Duration.ZERO),
@@ -93,6 +84,38 @@ public final class WebhookDeliveryWorker {
             return Outcome.retry(status, delay(claim.attempts(), Duration.ZERO),
                     failure.getClass().getSimpleName());
         }
+    }
+
+    /** Small deterministic JSON encoder; the signed bytes are exactly those sent on the wire. */
+    static String serialize(Envelope event) {
+        return "{\"id\":" + quote(event.id())
+                + ",\"tenantId\":" + quote(event.tenantId())
+                + ",\"eventType\":" + quote(event.eventType())
+                + ",\"payload\":" + quote(event.payload())
+                + ",\"createdAt\":" + quote(event.createdAt().toString()) + "}";
+    }
+
+    private static String quote(String value) {
+        StringBuilder out = new StringBuilder(value.length() + 2).append('"');
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '"' -> out.append("\\\"");
+                case '\\' -> out.append("\\\\");
+                case '\b' -> out.append("\\b");
+                case '\f' -> out.append("\\f");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> {
+                    if (c < 0x20) {
+                        String hex = Integer.toHexString(c);
+                        out.append("\\u").append("0".repeat(4 - hex.length())).append(hex);
+                    } else out.append(c);
+                }
+            }
+        }
+        return out.append('"').toString();
     }
 
     private static Duration delay(int attempts, Duration retryAfter) {

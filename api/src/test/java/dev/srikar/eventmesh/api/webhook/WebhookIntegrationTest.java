@@ -24,7 +24,6 @@ class WebhookIntegrationTest {
     @Autowired WebhookSubscriptionService subscriptions;
     @Autowired WebhookStore webhookStore;
     @Autowired WebhookSecretCipher cipher;
-    @Autowired com.fasterxml.jackson.databind.ObjectMapper mapper;
     @Autowired PostgresEventStore eventStore;
 
     @Test @Order(1) void newEventsFanOutAndSecretsAreEncrypted() throws Exception {
@@ -74,22 +73,22 @@ class WebhookIntegrationTest {
                 UUID.randomUUID().toString(), "invoice.signed", "{\"invoice\":7}",
                 EventStatus.PENDING, 0, now, now, null)).event();
         var captured = new java.util.concurrent.atomic.AtomicReference<Map<String,String>>();
+        var capturedBody = new java.util.concurrent.atomic.AtomicReference<String>();
         var fake = (WebhookTransport) (uri, headers, body) -> {
             assertEquals("https", uri.getScheme());
             assertTrue(body.contains(event.id().toString()));
             captured.set(headers);
+            capturedBody.set(body);
             return new WebhookTransport.Response(204, java.time.Duration.ZERO);
         };
-        var worker = new WebhookDeliveryWorker(webhookStore, cipher, fake, mapper);
+        var worker = new WebhookDeliveryWorker(webhookStore, cipher, fake);
         var summary = worker.dispatchDue("integration-worker", 100);
         assertTrue(summary.delivered() >= 1);
         var headers = captured.get();
         assertNotNull(headers);
         long timestamp = Long.parseLong(headers.get("X-EventMesh-Timestamp"));
         byte[] secret = java.util.Base64.getUrlDecoder().decode(created.secret());
-        assertEquals(WebhookSigner.sign(secret, timestamp,
-                mapper.writeValueAsString(new WebhookDeliveryWorker.Envelope(event.id().toString(),
-                        event.tenantId(), event.eventType(), event.payload(), event.createdAt()))),
+        assertEquals(WebhookSigner.sign(secret, timestamp, capturedBody.get()),
                 headers.get("X-EventMesh-Signature"));
         var history = webhookStore.recentDeliveries("api-test-tenant", created.subscription().id(), 10);
         assertEquals(WebhookDeliveryStatus.DELIVERED, history.get(0).status());

@@ -9,4 +9,10 @@ public final class PublicIpv4DnsResolver implements DnsResolver {
     public InetAddress[] resolve(String host) throws UnknownHostException {
         return WebhookUrlPolicy.resolvePublicIpv4(host);
     }
+
+    @Override
+    public String resolveCanonicalHostname(String host) throws UnknownHostException {
+        resolve(host);
+        return host;
+    }
 }
