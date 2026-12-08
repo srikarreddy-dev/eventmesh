@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: EventMesh API
-  version: 0.6.0
+  version: 0.7.0
   description: Tenant-scoped event ingestion and signed webhook subscriptions.
 servers:
   - url: http://127.0.0.1:8080
@@ -182,6 +182,12 @@ paths:
         '401': {description: Unauthorized}
         '404': {description: Source event not found in this tenant}
         '409': {description: Replay key used for another source event}
+  /actuator/prometheus:
+    get:
+      summary: Scrape Prometheus metrics (bearer token required)
+      responses:
+        '200': {description: Prometheus text exposition}
+        '401': {description: Unauthorized}
   /health/live:
     get:
       security: []

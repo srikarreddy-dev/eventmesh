@@ -137,4 +137,11 @@ class ApiIntegrationTest {
                 "api-replay-foreign", null).statusCode());
     }
 
+    @Test void prometheusEndpointIsAuthenticatedAndExportsBacklogGauges() throws Exception {
+        assertEquals(401, request("GET", "/actuator/prometheus", null, null, null).statusCode());
+        var metrics = request("GET", "/actuator/prometheus", TOKEN, null, null);
+        assertEquals(200, metrics.statusCode(), metrics.body());
+        assertTrue(metrics.body().contains("eventmesh_delivery_backlog"));
+    }
+
 }

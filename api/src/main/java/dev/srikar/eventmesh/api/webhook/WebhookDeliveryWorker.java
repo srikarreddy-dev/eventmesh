@@ -8,6 +8,8 @@ import java.time.Instant;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 import dev.srikar.eventmesh.api.EventEnvelopeJson;
+import dev.srikar.eventmesh.api.EventMeshMetrics;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Component
 public final class WebhookDeliveryWorker {
@@ -16,12 +18,19 @@ public final class WebhookDeliveryWorker {
     private final WebhookStore store;
     private final WebhookSecretCipher cipher;
     private final WebhookTransport transport;
+    private final EventMeshMetrics metrics;
 
+    public WebhookDeliveryWorker(WebhookStore store, WebhookSecretCipher cipher, WebhookTransport transport) {
+        this(store, cipher, transport, null);
+    }
+
+    @Autowired
     public WebhookDeliveryWorker(WebhookStore store, WebhookSecretCipher cipher,
-                                 WebhookTransport transport) {
+                                 WebhookTransport transport, EventMeshMetrics metrics) {
         this.store = store;
         this.cipher = cipher;
         this.transport = transport;
+        this.metrics = metrics;
     }
 
     public record Summary(int attempted, int delivered, int retried, int deadLettered, int lostLeases) { }
@@ -34,11 +43,15 @@ public final class WebhookDeliveryWorker {
             if (optional.isEmpty()) break;
             WebhookDeliveryClaim claim = optional.get();
             attempted++;
-            Outcome outcome = send(claim);
+            long started = System.nanoTime();
+            Outcome outcome = metrics == null ? send(claim)
+                    : metrics.observe("eventmesh.webhook.delivery", "destination", "webhook", () -> send(claim));
             if (outcome.status() == WebhookDeliveryStatus.RETRY_SCHEDULED
                     && claim.attempts() + 1 >= MAX_ATTEMPTS) {
                 outcome = Outcome.dead(outcome.httpStatus(), "retry budget exhausted");
             }
+            if(metrics!=null) metrics.delivery("webhook",outcome.status().name().toLowerCase(),
+                    outcome.httpStatus(),System.nanoTime()-started);
             if (!store.complete(claim, outcome.status(), outcome.delay(),
                     outcome.httpStatus(), outcome.error())) {
                 lost++;
