@@ -6,7 +6,7 @@
 
 EventMesh explores the reliability problems behind asynchronous integrations: duplicate requests, transient failures, retry scheduling, event persistence, and replay-safe processing.
 
-> **Status:** v0.4.0 alpha. The Java core supports local journal storage and a PostgreSQL JDBC event outbox. PostgreSQL workers coordinate using database-backed leases. It is not yet a horizontally scaled broker or a production webhook service.
+> **Status:** v0.5.0 alpha. The Java core supports local journal storage and a PostgreSQL JDBC event outbox. PostgreSQL workers coordinate using database-backed leases. It is not yet a horizontally scaled broker or a production webhook service.
 
 ## Current capabilities
 
@@ -22,6 +22,8 @@ EventMesh explores the reliability problems behind asynchronous integrations: du
 - Lease-token fencing rejects stale or expired delivery-state updates.
 - Concurrent PostgreSQL workers claim due rows using FOR UPDATE SKIP LOCKED.
 - Expired leases can be reclaimed after worker failure.
+- HTTPS webhook subscriptions with encrypted signing secrets and transactional fan-out.
+- Per-destination delivery leases, HMAC-SHA256 signatures, bounded timeouts and response-aware retries.
 
 ## Quick start
 
@@ -47,11 +49,11 @@ The demo handler writes accepted events to stdout. The journal persists event st
 
 ## PostgreSQL mode
 
-See [PostgreSQL setup and outbox transaction guide](docs/postgresql.md). GitHub CI tests the JDBC adapter against PostgreSQL 16. The existing local CLI remains journal-backed; PostgreSQL integration is available through the Java API. Apply both migrations and use PostgresWorker for database-backed dispatch. See [worker coordination](docs/workers.md).
+See [PostgreSQL setup and outbox transaction guide](docs/postgresql.md). GitHub CI tests the JDBC adapter against PostgreSQL 16. The existing local CLI remains journal-backed; PostgreSQL integration is available through the Java API. Apply all four migrations and use PostgresWorker for database-backed dispatch. See [worker coordination](docs/workers.md).
 
 ## HTTP API
 
-An optional Spring Boot service provides authenticated event publication, idempotency conflict detection, tenant-scoped status lookup, bounded recent-event lists, health endpoints and an OpenAPI contract. See [HTTP setup](docs/http-api.md). The Java core and local CLI remain dependency-free. Apply all three SQL migrations. HTTP ingestion does not start delivery workers automatically.
+An optional Spring Boot service provides authenticated event publication, idempotency conflict detection, tenant-scoped status lookup, bounded recent-event lists, health endpoints and an OpenAPI contract. See [HTTP setup](docs/http-api.md). The Java core and local CLI remain dependency-free. Apply all four SQL migrations. HTTP ingestion does not start event or webhook delivery workers automatically. See [signed webhook setup](docs/webhooks.md).
 
 ## Core lifecycle
 
@@ -95,7 +97,7 @@ Invoke event-type handler
 - [x] Deterministic test harness and CI
 - [x] PostgreSQL event store with transactional outbox
 - [x] Spring Boot REST API and OpenAPI contract
-- [ ] Webhook subscriptions, signing, timeout and response policy
+- [x] Webhook subscriptions, signing, timeout and response policy
 - [x] Worker leases and multi-process concurrency control
 - [ ] Kafka adapter and replay tooling
 - [ ] Metrics, tracing, and load-test harness

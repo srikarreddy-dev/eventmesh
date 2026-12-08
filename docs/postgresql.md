@@ -1,6 +1,6 @@
 # PostgreSQL persistence and transactional outbox
 
-Apply db/migrations/001_events.sql and db/migrations/002_worker_leases.sql in order to a dedicated database before constructing PostgresEventStore. The JDBC driver is a runtime dependency; Java sources use only java.sql. Supply a connection factory returning a fresh, auto-commit connection for each store operation. Configure credentials outside source code; use TLS and least-privilege roles in real deployments.
+Apply db/migrations/001_events.sql, 002_worker_leases.sql, 003_tenant_recent.sql and 004_webhooks.sql in order to a dedicated database before constructing PostgresEventStore. Migration 004 creates the webhook subscription and delivery tables; PostgreSQL publication now fans out to matching subscriptions in the same transaction. The JDBC driver is a runtime dependency; Java sources use only java.sql. Supply a connection factory returning a fresh, auto-commit connection for each store operation. Configure credentials outside source code; use TLS and least-privilege roles in real deployments.
 
 ## Atomic publication
 
@@ -29,4 +29,4 @@ The test creates schema and test rows in the disposable database. CI uses a fres
 
 ## Limits
 
-Use PostgresWorker for dispatch; EventMeshEngine rejects PostgreSQL dispatch and PostgresEventStore.save rejects unfenced delivery updates. findDue remains an inspection API, not a claim operation. See [worker coordination](workers.md). A stale state update is rejected only after delivery may have occurred. A crash after an external side effect and before persistence can also cause redelivery. Consumers must be idempotent. No exactly-once guarantee, broker replication, polling service, HTTP transport, or database migration runner is provided in this milestone.
+Use PostgresWorker for dispatch; EventMeshEngine rejects PostgreSQL dispatch and PostgresEventStore.save rejects unfenced delivery updates. findDue remains an inspection API, not a claim operation. See [worker coordination](workers.md). A stale state update is rejected only after delivery may have occurred. A crash after an external side effect and before persistence can also cause redelivery. Consumers must be idempotent. No exactly-once guarantee, broker replication, event replay, or database migration runner is provided. HTTP webhook delivery is documented in [signed webhooks](webhooks.md).

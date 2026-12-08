@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={
         "eventmesh.tenant=api-test-tenant",
         "eventmesh.api-token=integration-test-only-token-123456789",
+        "eventmesh.webhook-encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "server.address=127.0.0.1"
 })
 class ApiIntegrationTest {
@@ -86,4 +87,17 @@ class ApiIntegrationTest {
         assertEquals(200, contract.statusCode());
         assertTrue(contract.body().contains("openapi: 3.1.0"));
     }
+    @Test void webhookSubscriptionApiReturnsSecretOnlyOnce() throws Exception {
+        String endpoint = "https://hooks.example.com/api-" + UUID.randomUUID();
+        var created = request("POST", "/v1/webhook-subscriptions", TOKEN, null,
+                "{\"endpointUrl\":\"" + endpoint + "\",\"eventType\":\"invoice.created\"}");
+        assertEquals(201, created.statusCode(), created.body());
+        assertTrue(created.body().contains("\"secret\":"));
+        String id = created.body().split("\"id\":\"")[1].split("\"")[0];
+        var listed = request("GET", "/v1/webhook-subscriptions", TOKEN, null, null);
+        assertEquals(200, listed.statusCode());
+        assertFalse(listed.body().contains("\"secret\""));
+        assertEquals(204, request("DELETE", "/v1/webhook-subscriptions/" + id, TOKEN, null, null).statusCode());
+    }
+
 }

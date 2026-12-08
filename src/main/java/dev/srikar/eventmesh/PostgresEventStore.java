@@ -73,6 +73,7 @@ public final class PostgresEventStore implements EventStore {
         String sql = "INSERT INTO eventmesh_events (" + COLUMNS
                 + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 + "ON CONFLICT (tenant_id, idempotency_key) DO NOTHING RETURNING " + COLUMNS;
+        EventRecord inserted = null;
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setObject(1, candidate.id());
             statement.setString(2, candidate.tenantId());
@@ -85,12 +86,37 @@ public final class PostgresEventStore implements EventStore {
             statement.setObject(9, utc(candidate.nextAttemptAt()));
             statement.setString(10, candidate.lastError());
             try (ResultSet rows = statement.executeQuery()) {
-                if (rows.next()) return new PublishResult(read(rows), false);
+                if (rows.next()) inserted = read(rows);
             }
+        }
+        if (inserted != null) {
+            enqueueWebhookDeliveries(connection, inserted);
+            return new PublishResult(inserted, false);
         }
         EventRecord existing = findByKey(connection, candidate.tenantId(), candidate.idempotencyKey())
                 .orElseThrow(() -> new SQLException("conflicting outbox event disappeared"));
         return new PublishResult(existing, true);
+    }
+
+    /** Fan out in the same transaction as the event publication. */
+    private static void enqueueWebhookDeliveries(Connection connection, EventRecord event)
+            throws SQLException {
+        String sql = """
+                INSERT INTO eventmesh_webhook_deliveries
+                    (id, event_id, subscription_id, status, attempts, next_attempt_at, created_at)
+                SELECT gen_random_uuid(), ?, id, 'PENDING', 0, ?, ?
+                FROM eventmesh_webhook_subscriptions
+                WHERE tenant_id=? AND enabled=true AND (event_type=? OR event_type='*')
+                ON CONFLICT (event_id, subscription_id) DO NOTHING
+                """;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, event.id());
+            statement.setObject(2, utc(event.createdAt()));
+            statement.setObject(3, utc(event.createdAt()));
+            statement.setString(4, event.tenantId());
+            statement.setString(5, event.eventType());
+            statement.executeUpdate();
+        }
     }
 
     @Override
