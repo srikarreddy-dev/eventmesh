@@ -21,9 +21,11 @@ import org.springframework.web.server.ResponseStatusException;
 final class EventController {
     private final PostgresEventStore store;
     private final ApiIdentity identity;
-    EventController(PostgresEventStore store, ApiIdentity identity) {
+    private final EventMeshMetrics metrics;
+    EventController(PostgresEventStore store, ApiIdentity identity, EventMeshMetrics metrics) {
         this.store = store;
         this.identity = identity;
+        this.metrics = metrics;
     }
 
     public record PublishRequest(@NotBlank @Size(max=128) String eventType,
@@ -42,8 +44,10 @@ final class EventController {
                                             @Valid @RequestBody PublishRequest request) {
         if (key.isBlank() || key.length() > 128) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         Instant now = Instant.now();
-        var result = store.publish(new EventRecord(UUID.randomUUID(), identity.tenant(), key,
-                request.eventType(), request.payload(), EventStatus.PENDING, 0, now, now, null));
+        var result = metrics.observe("eventmesh.event.publish", "operation", "publish", () ->
+                store.publish(new EventRecord(UUID.randomUUID(), identity.tenant(), key,
+                        request.eventType(), request.payload(), EventStatus.PENDING, 0, now, now, null)));
+        metrics.eventPublished(result.duplicate());
         EventRecord event = result.event();
         if (result.duplicate() && (!event.eventType().equals(request.eventType())
                 || !event.payload().equals(request.payload()))) {

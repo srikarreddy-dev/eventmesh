@@ -17,12 +17,18 @@ import org.springframework.stereotype.Service;
 public final class ReplayService {
     private final DataSource source;
     private final PostgresEventStore events;
-    public ReplayService(DataSource source, PostgresEventStore events) {
-        this.source = source; this.events = events;
+    private final EventMeshMetrics metrics;
+    public ReplayService(DataSource source, PostgresEventStore events, EventMeshMetrics metrics) {
+        this.source = source; this.events = events; this.metrics = metrics;
     }
 
     /** Re-publishes the original payload as a new event identity with an auditable request key. */
     public ReplayResult replay(String tenant, UUID sourceEventId, String idempotencyKey) {
+        return metrics.observe("eventmesh.event.replay", "operation", "replay",
+                () -> replayInternal(tenant, sourceEventId, idempotencyKey));
+    }
+
+    private ReplayResult replayInternal(String tenant, UUID sourceEventId, String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 128)
             throw new IllegalArgumentException("Idempotency-Key must be 1..128 characters");
         try (Connection connection = source.getConnection()) {
@@ -67,6 +73,7 @@ public final class ReplayService {
                     EventRecord replayed = events.findByTenantAndId(connection, tenant, replayId)
                             .orElseThrow(() -> new SQLException("replay event disappeared"));
                     connection.commit();
+                    metrics.replay(true);
                     return new ReplayResult(existingRequest, sourceEventId, replayed, true);
                 }
                 Instant now = Instant.now();
@@ -84,6 +91,7 @@ public final class ReplayService {
                     if (statement.executeUpdate() != 1) throw new SQLException("replay audit row disappeared");
                 }
                 connection.commit();
+                metrics.replay(false);
                 return new ReplayResult(requestId, sourceEventId, published.event(), false);
             } catch (SQLException | RuntimeException error) {
                 try { connection.rollback(); } catch (SQLException rollback) { error.addSuppressed(rollback); }

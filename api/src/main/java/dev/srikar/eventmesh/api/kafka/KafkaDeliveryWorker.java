@@ -1,6 +1,8 @@
 package dev.srikar.eventmesh.api.kafka;
 
 import dev.srikar.eventmesh.api.EventEnvelopeJson;
+import dev.srikar.eventmesh.api.EventMeshMetrics;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Duration;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -13,8 +15,13 @@ public final class KafkaDeliveryWorker {
     private static final Duration LEASE = Duration.ofSeconds(20);
     private final KafkaTargetStore store;
     private final KafkaTransport transport;
+    private final EventMeshMetrics metrics;
     public KafkaDeliveryWorker(KafkaTargetStore store, KafkaTransport transport) {
-        this.store = store; this.transport = transport;
+        this(store, transport, null);
+    }
+    @Autowired
+    public KafkaDeliveryWorker(KafkaTargetStore store, KafkaTransport transport, EventMeshMetrics metrics) {
+        this.store = store; this.transport = transport; this.metrics = metrics;
     }
     public record Summary(int attempted, int delivered, int retried, int deadLettered, int lostLeases) { }
     public Summary dispatchDue(String owner, int limit) {
@@ -24,7 +31,11 @@ public final class KafkaDeliveryWorker {
             var optional=store.claim(owner, LEASE);
             if (optional.isEmpty()) break;
             KafkaDeliveryClaim claim=optional.get(); attempted++;
-            Outcome outcome=send(claim);
+            long started=System.nanoTime();
+            Outcome outcome=metrics==null?send(claim):metrics.observe(
+                    "eventmesh.kafka.delivery","destination","kafka",()->send(claim));
+            if(metrics!=null) metrics.delivery("kafka",outcome.status().name().toLowerCase(),
+                    null,System.nanoTime()-started);
             if (outcome.status()==KafkaDeliveryStatus.RETRY_SCHEDULED && claim.attempts()+1>=MAX_ATTEMPTS)
                 outcome=Outcome.dead("Kafka retry budget exhausted");
             if (!store.complete(claim,outcome.status(),outcome.delay(),outcome.error())) { lost++; continue; }
