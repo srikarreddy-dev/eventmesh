@@ -6,7 +6,7 @@
 
 EventMesh explores the reliability problems behind asynchronous integrations: duplicate requests, transient failures, retry scheduling, event persistence, and replay-safe processing.
 
-> **Status:** Early alpha / single-process reference implementation. The current release provides a dependency-free Java core and an append-only local journal. It is not yet a horizontally scaled broker or a production webhook service.
+> **Status:** v0.2.0 alpha. The Java core supports local journal storage and a PostgreSQL JDBC event outbox. Dispatch remains single-worker. It is not yet a horizontally scaled broker or a production webhook service.
 
 ## Current capabilities
 
@@ -16,7 +16,10 @@ EventMesh explores the reliability problems behind asynchronous integrations: du
 - Retry scheduling with capped exponential backoff.
 - Permanent-failure and exhausted-retry dead-letter state.
 - Deterministic tests using an injectable clock and delivery handler.
-- No runtime dependencies; Java 17+.
+- Java 17+; local mode has no external runtime dependencies. PostgreSQL mode needs a JDBC driver.
+- Database-enforced tenant/key uniqueness and atomic publication across connections.
+- Caller-owned business transaction support; rollback or commit business writes and the event together.
+- Optimistic attempt checks reject stale delivery-state updates.
 
 ## Quick start
 
@@ -39,6 +42,10 @@ java -cp build/classes dev.srikar.eventmesh.EventMeshCli build/events.journal pu
 ```
 
 The demo handler writes accepted events to stdout. The journal persists event state between runs.
+
+## PostgreSQL mode
+
+See [PostgreSQL setup and outbox transaction guide](docs/postgresql.md). GitHub CI tests the JDBC adapter against PostgreSQL 16. The existing local CLI remains journal-backed; PostgreSQL integration is available through the Java API.
 
 ## Core lifecycle
 
@@ -80,7 +87,7 @@ Invoke event-type handler
 - [x] Handler-based delivery engine
 - [x] Retry scheduling and dead-letter state
 - [x] Deterministic test harness and CI
-- [ ] PostgreSQL event store with transactional outbox
+- [x] PostgreSQL event store with transactional outbox
 - [ ] Spring Boot REST API and OpenAPI contract
 - [ ] Webhook subscriptions, signing, timeout and response policy
 - [ ] Worker leases and multi-process concurrency control

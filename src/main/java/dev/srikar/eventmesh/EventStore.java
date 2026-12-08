@@ -11,4 +11,14 @@ public interface EventStore {
     List<EventRecord> findDue(Instant now, int limit);
     List<EventRecord> findAll();
     void save(EventRecord event);
+
+    /** Atomically accept one event per tenant/key within this store instance. */
+    default PublishResult publish(EventRecord candidate) {
+        synchronized (this) {
+            var existing = findByIdempotencyKey(candidate.tenantId(), candidate.idempotencyKey());
+            if (existing.isPresent()) return new PublishResult(existing.get(), true);
+            save(candidate);
+            return new PublishResult(candidate, false);
+        }
+    }
 }

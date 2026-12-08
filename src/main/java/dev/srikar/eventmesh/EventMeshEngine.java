@@ -35,13 +35,10 @@ public final class EventMeshEngine {
     public synchronized PublishResult publish(String tenantId, String idempotencyKey,
                                                String eventType, String payload) {
         validate(tenantId, idempotencyKey, eventType, payload);
-        var existing = store.findByIdempotencyKey(tenantId, idempotencyKey);
-        if (existing.isPresent()) return new PublishResult(existing.get(), true);
         Instant now = clock.instant();
         EventRecord event = new EventRecord(UUID.randomUUID(), tenantId, idempotencyKey,
                 eventType, payload, EventStatus.PENDING, 0, now, now, null);
-        store.save(event);
-        return new PublishResult(event, false);
+        return store.publish(event);
     }
 
     public synchronized DispatchSummary dispatchDue(int limit) {
