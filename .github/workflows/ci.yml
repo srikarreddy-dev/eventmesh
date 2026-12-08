@@ -16,3 +16,33 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: make test
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: eventmesh_test
+          POSTGRES_USER: eventmesh_test
+          POSTGRES_PASSWORD: test-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eventmesh_test -d eventmesh_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      EVENTMESH_JDBC_URL: jdbc:postgresql://localhost:5432/eventmesh_test
+      EVENTMESH_DB_USER: eventmesh_test
+      EVENTMESH_DB_PASSWORD: test-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: sudo apt-get update && sudo apt-get install -y libpostgresql-jdbc-java
+      - run: make test
+      - run: java -cp build/classes:/usr/share/java/postgresql.jar dev.srikar.eventmesh.PostgresEventStoreTest
