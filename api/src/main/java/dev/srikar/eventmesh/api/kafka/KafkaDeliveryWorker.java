@@ -34,6 +34,7 @@ public final class KafkaDeliveryWorker {
                 case DEAD_LETTER -> dead++;
                 default -> throw new IllegalStateException("unexpected Kafka delivery outcome");
             }
+            if (Thread.currentThread().isInterrupted()) break;
         }
         return new Summary(attempted,delivered,retried,dead,lost);
     }

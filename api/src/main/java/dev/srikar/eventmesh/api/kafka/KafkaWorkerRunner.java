@@ -12,7 +12,9 @@ public final class KafkaWorkerRunner implements ApplicationRunner {
     private final KafkaDeliveryWorker worker;
     public KafkaWorkerRunner(KafkaDeliveryWorker worker) { this.worker = worker; }
     @Override public void run(ApplicationArguments args) throws Exception {
-        String owner=System.getenv().getOrDefault("HOSTNAME","eventmesh-kafka-worker")+"-"+UUID.randomUUID();
+        String host=System.getenv().getOrDefault("HOSTNAME","eventmesh-kafka-worker");
+        if(host.length()>90) host=host.substring(0,90);
+        String owner=host+"-"+UUID.randomUUID();
         while(!Thread.currentThread().isInterrupted()) {
             var result=worker.dispatchDue(owner,100);
             if(result.attempted()==0) Thread.sleep(500);

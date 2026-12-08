@@ -115,7 +115,7 @@ class ApiIntegrationTest {
         Instant now = Instant.now();
         var source = store.publish(new EventRecord(UUID.randomUUID(), "api-test-tenant",
                 UUID.randomUUID().toString(), "api.replay", "{\"v\":1}",
-                EventStatus.DELIVERED, 1, now, now, null)).event();
+                EventStatus.PENDING, 0, now, now, null)).event();
         var first = request("POST", "/v1/events/" + source.id() + "/replay", TOKEN,
                 "api-replay-001", "{}");
         assertEquals(201, first.statusCode(), first.body());
@@ -125,6 +125,11 @@ class ApiIntegrationTest {
                 "api-replay-001", "{}");
         assertEquals(200, again.statusCode(), again.body());
         assertTrue(again.body().contains(replayId));
+        var other = store.publish(new EventRecord(UUID.randomUUID(), "api-test-tenant",
+                UUID.randomUUID().toString(), "api.replay", "other",
+                EventStatus.PENDING, 0, now, now, null)).event();
+        assertEquals(409, request("POST", "/v1/events/" + other.id() + "/replay", TOKEN,
+                "api-replay-001", "{}").statusCode());
         var foreign = store.publish(new EventRecord(UUID.randomUUID(), "foreign-tenant",
                 UUID.randomUUID().toString(), "api.replay", "private",
                 EventStatus.PENDING, 0, now, now, null)).event();

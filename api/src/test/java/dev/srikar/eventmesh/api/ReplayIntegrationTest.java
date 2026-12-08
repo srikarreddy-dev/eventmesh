@@ -28,7 +28,7 @@ class ReplayIntegrationTest {
         Instant now=Instant.now();
         var original=events.publish(new EventRecord(UUID.randomUUID(),"api-test-tenant",
                 UUID.randomUUID().toString(),"invoice.replayed","{\"invoice\":\"R-1\"}",
-                EventStatus.DELIVERED,1,now,now,null)).event();
+                EventStatus.PENDING,0,now,now,null)).event();
         var first=replays.replay("api-test-tenant",original.id(),"replay-request-001");
         assertFalse(first.duplicate());
         assertNotEquals(original.id(),first.replayEvent().id());
@@ -40,8 +40,10 @@ class ReplayIntegrationTest {
         assertTrue(second.duplicate());
         assertEquals(first.replayEvent().id(),second.replayEvent().id());
         assertEquals(1,targetStore.countDeliveries(target.id()));
+        var otherSource=events.publish(new EventRecord(UUID.randomUUID(),"api-test-tenant",
+                UUID.randomUUID().toString(),"invoice.replayed","other",EventStatus.PENDING,0,now,now,null)).event();
         assertThrows(ReplayConflictException.class,
-                ()->replays.replay("api-test-tenant",UUID.randomUUID(),"replay-request-001"));
+                ()->replays.replay("api-test-tenant",otherSource.id(),"replay-request-001"));
         targets.disable("api-test-tenant",target.id());
     }
 
