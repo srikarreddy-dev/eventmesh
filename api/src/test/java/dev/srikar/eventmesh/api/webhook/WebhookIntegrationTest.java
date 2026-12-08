@@ -59,4 +59,55 @@ class WebhookIntegrationTest {
         assertEquals(1, webhookStore.countDeliveries(wildcard.subscription().id()));
         assertEquals(0, webhookStore.countDeliveries(other.subscription().id()));
     }
+
+    @Test void workerSignsRequestsAndPersistsSuccessfulDelivery() throws Exception {
+        var created = subscriptions.create("api-test-tenant",
+                "https://hooks.example.com/signed-" + UUID.randomUUID(), "invoice.signed");
+        Instant now = Instant.now();
+        var event = eventStore.publish(new EventRecord(UUID.randomUUID(), "api-test-tenant",
+                UUID.randomUUID().toString(), "invoice.signed", "{\"invoice\":7}",
+                EventStatus.PENDING, 0, now, now, null)).event();
+        var captured = new java.util.concurrent.atomic.AtomicReference<Map<String,String>>();
+        var fake = (WebhookTransport) (uri, headers, body) -> {
+            assertEquals("https", uri.getScheme());
+            assertTrue(body.contains(event.id().toString()));
+            captured.set(headers);
+            return new WebhookTransport.Response(204, java.time.Duration.ZERO);
+        };
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var worker = new WebhookDeliveryWorker(webhookStore, cipher, fake, mapper);
+        var summary = worker.dispatchDue("integration-worker", 100);
+        assertTrue(summary.delivered() >= 1);
+        var headers = captured.get();
+        assertNotNull(headers);
+        long timestamp = Long.parseLong(headers.get("X-EventMesh-Timestamp"));
+        byte[] secret = java.util.Base64.getUrlDecoder().decode(created.secret());
+        assertEquals(WebhookSigner.sign(secret, timestamp,
+                mapper.writeValueAsString(new WebhookDeliveryWorker.Envelope(event.id().toString(),
+                        event.tenantId(), event.eventType(), event.payload(), event.createdAt()))),
+                headers.get("X-EventMesh-Signature"));
+        var history = webhookStore.recentDeliveries("api-test-tenant", created.subscription().id(), 10);
+        assertEquals(WebhookDeliveryStatus.DELIVERED, history.get(0).status());
+        assertEquals(204, history.get(0).lastStatusCode());
+    }
+
+    @Test void retryableHttpResponseIsScheduledAndRecorded() {
+        var created = subscriptions.create("api-test-tenant",
+                "https://hooks.example.com/retry-" + UUID.randomUUID(), "invoice.retry");
+        Instant now = Instant.now();
+        eventStore.publish(new EventRecord(UUID.randomUUID(), "api-test-tenant",
+                UUID.randomUUID().toString(), "invoice.retry", "retry-payload",
+                EventStatus.PENDING, 0, now, now, null));
+        var fake = (WebhookTransport) (uri, headers, body) ->
+                new WebhookTransport.Response(429, java.time.Duration.ofMinutes(1));
+        var worker = new WebhookDeliveryWorker(webhookStore, cipher, fake,
+                new com.fasterxml.jackson.databind.ObjectMapper());
+        var summary = worker.dispatchDue("retry-worker", 100);
+        assertTrue(summary.retried() >= 1);
+        var history = webhookStore.recentDeliveries("api-test-tenant", created.subscription().id(), 10);
+        assertEquals(WebhookDeliveryStatus.RETRY_SCHEDULED, history.get(0).status());
+        assertEquals(429, history.get(0).lastStatusCode());
+        assertEquals(1, history.get(0).attempts());
+    }
+
 }

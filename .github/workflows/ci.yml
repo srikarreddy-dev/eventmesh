@@ -47,10 +47,6 @@ jobs:
       - run: make test
       - run: java -cp build/classes:/usr/share/java/postgresql.jar dev.srikar.eventmesh.PostgresEventStoreTest
       - run: java -cp build/classes:/usr/share/java/postgresql.jar dev.srikar.eventmesh.PostgresWorkerTest
-      - name: Apply webhook migration
-        env:
-          PGPASSWORD: test-only-password
-        run: psql -h localhost -U eventmesh_test -d eventmesh_test -v ON_ERROR_STOP=1 -f db/migrations/004_webhooks.sql
       - name: Apply API index migration
         env:
           PGPASSWORD: test-only-password

@@ -18,8 +18,6 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={
         "eventmesh.tenant=api-test-tenant",
         "eventmesh.api-token=integration-test-only-token-123456789",
-        "eventmesh.webhook-encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-        "eventmesh.webhook-encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "server.address=127.0.0.1"
 })
 class ApiIntegrationTest {

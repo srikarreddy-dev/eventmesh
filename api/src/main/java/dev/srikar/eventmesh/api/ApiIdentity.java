@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 /** One configured tenant and token per service instance. */
 @Component
-final class ApiIdentity {
+public final class ApiIdentity {
     private final String tenant;
     private final byte[] expected;
 
@@ -22,7 +22,7 @@ final class ApiIdentity {
         this.expected = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
     }
 
-    String tenant() { return tenant; }
+    public String tenant() { return tenant; }
 
     boolean accepts(String authorization) {
         return authorization != null && MessageDigest.isEqual(expected,

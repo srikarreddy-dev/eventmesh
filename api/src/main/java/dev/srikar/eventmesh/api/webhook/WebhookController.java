@@ -42,7 +42,7 @@ public final class WebhookController {
             return new CreatedResponse(SubscriptionView.from(created.subscription()), created.secret());
         } catch (IllegalArgumentException invalid) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        } catch (IllegalStateException duplicate) {
+        } catch (DuplicateWebhookSubscriptionException duplicate) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
     }
@@ -54,7 +54,7 @@ public final class WebhookController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void disable(@PathVariable UUID id) {
+    void disable(@PathVariable("id") UUID id) {
         if (!service.disable(identity.tenant(), id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }

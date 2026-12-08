@@ -24,8 +24,9 @@ public final class WebhookUrlPolicy {
                     || uri.getFragment() != null || (uri.getPort() != -1 && uri.getPort() != 443)) {
                 throw new IllegalArgumentException("webhook URL must be HTTPS on port 443 without userinfo or fragment");
             }
-            String normalized = host.toLowerCase(Locale.ROOT);
-            if (normalized.endsWith(".")) normalized = normalized.substring(0, normalized.length() - 1);
+            String candidate = host.toLowerCase(Locale.ROOT);
+            final String normalized = candidate.endsWith(".")
+                    ? candidate.substring(0, candidate.length() - 1) : candidate;
             if (!normalized.contains(".") || normalized.matches("[0-9.]+") || normalized.contains(":")
                     || RESERVED_SUFFIXES.stream().anyMatch(normalized::endsWith)) {
                 throw new IllegalArgumentException("webhook hostname must be a public DNS name");

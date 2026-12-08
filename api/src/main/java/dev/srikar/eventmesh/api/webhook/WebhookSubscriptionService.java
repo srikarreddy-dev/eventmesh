@@ -25,7 +25,7 @@ public final class WebhookSubscriptionService {
         }
         byte[] secret = WebhookSecretCipher.newSecret();
         var subscription = store.create(tenant, uri.toASCIIString(), eventType, cipher.encrypt(secret))
-                .orElseThrow(() -> new IllegalStateException("subscription already exists"));
+                .orElseThrow(DuplicateWebhookSubscriptionException::new);
         return new Created(subscription, WebhookSecretCipher.encodeForDisplay(secret));
     }
 
