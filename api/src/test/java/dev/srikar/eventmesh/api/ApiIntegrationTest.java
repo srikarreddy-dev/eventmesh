@@ -117,7 +117,7 @@ class ApiIntegrationTest {
                 UUID.randomUUID().toString(), "api.replay", "{\"v\":1}",
                 EventStatus.PENDING, 0, now, now, null)).event();
         var first = request("POST", "/v1/events/" + source.id() + "/replay", TOKEN,
-                "api-replay-001", "{}");
+                "api-replay-001", null);
         assertEquals(201, first.statusCode(), first.body());
         String replayId = first.body().split("\"replayEventId\":\"")[1].split("\"")[0];
         assertNotEquals(source.id().toString(), replayId);
@@ -134,7 +134,7 @@ class ApiIntegrationTest {
                 UUID.randomUUID().toString(), "api.replay", "private",
                 EventStatus.PENDING, 0, now, now, null)).event();
         assertEquals(404, request("POST", "/v1/events/" + foreign.id() + "/replay", TOKEN,
-                "api-replay-foreign", "{}").statusCode());
+                "api-replay-foreign", null).statusCode());
     }
 
 }

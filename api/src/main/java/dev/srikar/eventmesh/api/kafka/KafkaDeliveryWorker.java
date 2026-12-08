@@ -50,9 +50,6 @@ public final class KafkaDeliveryWorker {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return Outcome.retry(delay(claim.attempts()),"Kafka publish interrupted");
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            return Outcome.retry(delay(claim.attempts()),"Kafka publish interrupted");
         } catch (Exception failure) {
             return Outcome.retry(delay(claim.attempts()),failure.getClass().getSimpleName());
         }
