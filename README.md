@@ -6,7 +6,7 @@
 
 EventMesh explores the reliability problems behind asynchronous integrations: duplicate requests, transient failures, retry scheduling, event persistence, and replay-safe processing.
 
-> **Status:** v0.2.0 alpha. The Java core supports local journal storage and a PostgreSQL JDBC event outbox. Dispatch remains single-worker. It is not yet a horizontally scaled broker or a production webhook service.
+> **Status:** v0.3.0 alpha. The Java core supports local journal storage and a PostgreSQL JDBC event outbox. PostgreSQL workers coordinate using database-backed leases. It is not yet a horizontally scaled broker or a production webhook service.
 
 ## Current capabilities
 
@@ -19,7 +19,9 @@ EventMesh explores the reliability problems behind asynchronous integrations: du
 - Java 17+; local mode has no external runtime dependencies. PostgreSQL mode needs a JDBC driver.
 - Database-enforced tenant/key uniqueness and atomic publication across connections.
 - Caller-owned business transaction support; rollback or commit business writes and the event together.
-- Optimistic attempt checks reject stale delivery-state updates.
+- Lease-token fencing rejects stale or expired delivery-state updates.
+- Concurrent PostgreSQL workers claim due rows using FOR UPDATE SKIP LOCKED.
+- Expired leases can be reclaimed after worker failure.
 
 ## Quick start
 
@@ -45,7 +47,7 @@ The demo handler writes accepted events to stdout. The journal persists event st
 
 ## PostgreSQL mode
 
-See [PostgreSQL setup and outbox transaction guide](docs/postgresql.md). GitHub CI tests the JDBC adapter against PostgreSQL 16. The existing local CLI remains journal-backed; PostgreSQL integration is available through the Java API.
+See [PostgreSQL setup and outbox transaction guide](docs/postgresql.md). GitHub CI tests the JDBC adapter against PostgreSQL 16. The existing local CLI remains journal-backed; PostgreSQL integration is available through the Java API. Apply both migrations and use PostgresWorker for database-backed dispatch. See [worker coordination](docs/workers.md).
 
 ## Core lifecycle
 
@@ -90,7 +92,7 @@ Invoke event-type handler
 - [x] PostgreSQL event store with transactional outbox
 - [ ] Spring Boot REST API and OpenAPI contract
 - [ ] Webhook subscriptions, signing, timeout and response policy
-- [ ] Worker leases and multi-process concurrency control
+- [x] Worker leases and multi-process concurrency control
 - [ ] Kafka adapter and replay tooling
 - [ ] Metrics, tracing, and load-test harness
 

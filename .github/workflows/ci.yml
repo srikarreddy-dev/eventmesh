@@ -46,3 +46,4 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libpostgresql-jdbc-java
       - run: make test
       - run: java -cp build/classes:/usr/share/java/postgresql.jar dev.srikar.eventmesh.PostgresEventStoreTest
+      - run: java -cp build/classes:/usr/share/java/postgresql.jar dev.srikar.eventmesh.PostgresWorkerTest

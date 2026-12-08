@@ -5,10 +5,8 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -28,6 +26,7 @@ public final class PostgresEventStoreTest {
     public static void main(String[] args) throws Exception {
         try (Connection connection = connect(); var statement = connection.createStatement()) {
             statement.execute(Files.readString(Path.of("db/migrations/001_events.sql")));
+            statement.execute(Files.readString(Path.of("db/migrations/002_worker_leases.sql")));
             statement.execute("CREATE TABLE IF NOT EXISTS eventmesh_test_business "
                     + "(id uuid PRIMARY KEY, description text NOT NULL)");
         }
@@ -112,7 +111,7 @@ public final class PostgresEventStoreTest {
         var reopened = new PostgresEventStore(PostgresEventStoreTest::connect);
         check(reopened.findById(published.id()).orElseThrow().equals(published), "reopen preserves state");
         check(reopened.findDue(NOW.minusSeconds(1), 100).isEmpty(), "future events not due");
-        var engine = new EventMeshEngine(reopened, Clock.fixed(NOW, ZoneOffset.UTC), 3,
+        var engine = new PostgresWorker(reopened, "persistence-test", Duration.ofSeconds(30), 3,
                 Duration.ofSeconds(2));
         engine.registerHandler("invoice.created", ignored -> DeliveryResult.success());
         engine.dispatchDue(100);
