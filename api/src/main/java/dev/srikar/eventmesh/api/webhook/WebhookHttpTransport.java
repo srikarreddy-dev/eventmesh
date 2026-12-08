@@ -2,6 +2,7 @@ package dev.srikar.eventmesh.api.webhook;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
@@ -41,7 +42,7 @@ public final class WebhookHttpTransport implements WebhookTransport, AutoCloseab
     public Response post(URI endpoint, Map<String,String> headers, String body) throws IOException {
         WebhookUrlPolicy.validate(endpoint.toString());
         HttpPost request = new HttpPost(endpoint);
-        request.setEntity(new StringEntity(body, ContentType.APPLICATION_JSON));
+        request.setEntity(new StringEntity(body, ContentType.create("application/json", StandardCharsets.UTF_8)));
         headers.forEach(request::setHeader);
         return client.execute(request, response -> {
             int status = response.getCode();
