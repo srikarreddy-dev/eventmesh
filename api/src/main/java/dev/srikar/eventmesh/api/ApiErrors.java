@@ -23,7 +23,7 @@ final class ApiErrors {
         String code = switch (error.getStatusCode().value()) {
             case 400 -> "invalid_request";
             case 404 -> "not_found";
-            case 409 -> "idempotency_conflict";
+            case 409 -> "conflict";
             default -> "request_failed";
         };
         return ResponseEntity.status(error.getStatusCode()).body(Map.of("error", code));

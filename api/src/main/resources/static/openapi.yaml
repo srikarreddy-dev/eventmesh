@@ -124,3 +124,54 @@ components:
       properties:
         event: {$ref: '#/components/schemas/Event'}
         duplicate: {type: boolean}
+
+  /v1/webhook-subscriptions:
+    post:
+      summary: Create a signed webhook subscription
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [endpointUrl, eventType]
+              properties:
+                endpointUrl: {type: string, format: uri, maxLength: 2048}
+                eventType: {type: string, minLength: 1, maxLength: 128, description: Use '*' for all event types}
+      responses:
+        '201': {description: Subscription created; signing secret is returned once}
+        '400': {description: Invalid or unsafe endpoint}
+        '401': {description: Unauthorized}
+        '409': {description: Duplicate subscription}
+    get:
+      summary: List subscriptions for the configured tenant
+      responses:
+        '200': {description: Subscription metadata; secrets are never returned}
+        '401': {description: Unauthorized}
+  /v1/webhook-subscriptions/{id}:
+    delete:
+      summary: Disable a subscription
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '204': {description: Disabled}
+        '404': {description: Not found}
+  /v1/webhook-subscriptions/{id}/deliveries:
+    get:
+      summary: Inspect recent delivery attempts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200': {description: Recent delivery status, attempts and response codes}
+        '404': {description: Subscription not found}
