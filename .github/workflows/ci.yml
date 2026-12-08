@@ -47,3 +47,12 @@ jobs:
       - run: make test
       - run: java -cp build/classes:/usr/share/java/postgresql.jar dev.srikar.eventmesh.PostgresEventStoreTest
       - run: java -cp build/classes:/usr/share/java/postgresql.jar dev.srikar.eventmesh.PostgresWorkerTest
+      - name: Apply API index migration
+        env:
+          PGPASSWORD: test-only-password
+        run: psql -h localhost -U eventmesh_test -d eventmesh_test -v ON_ERROR_STOP=1 -f db/migrations/003_tenant_recent.sql
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Test HTTP API and package service
+        run: gradle --no-daemon :api:test :api:bootJar

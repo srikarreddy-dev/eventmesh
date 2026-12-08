@@ -1,1 +1,3 @@
 rootProject.name = 'eventmesh'
+
+include 'api'

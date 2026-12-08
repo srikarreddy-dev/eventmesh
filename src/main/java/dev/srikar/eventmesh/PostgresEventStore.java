@@ -124,6 +124,35 @@ public final class PostgresEventStore implements EventStore {
         }
     }
 
+    /** Tenant-qualified lookup. */
+    public Optional<EventRecord> findByTenantAndId(String tenantId, UUID id) {
+        try (Connection connection = connections.open();
+                PreparedStatement statement = connection.prepareStatement(
+                        "SELECT " + COLUMNS + " FROM eventmesh_events WHERE tenant_id=? AND id=?")) {
+            statement.setString(1, tenantId);
+            statement.setObject(2, id);
+            return first(statement);
+        } catch (SQLException error) { throw failure(error); }
+    }
+
+    /** Bounded recent events for one tenant, with optional status filtering. */
+    public List<EventRecord> findRecent(String tenantId, EventStatus status, int limit) {
+        if (limit < 1 || limit > 100) throw new IllegalArgumentException("limit must be 1..100");
+        String sql = "SELECT " + COLUMNS + " FROM eventmesh_events WHERE tenant_id=?"
+                + (status == null ? "" : " AND status=?")
+                + " ORDER BY created_at DESC, id DESC LIMIT ?";
+        try (Connection connection = connections.open();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, tenantId);
+            if (status == null) statement.setInt(2, limit);
+            else {
+                statement.setString(2, status.name());
+                statement.setInt(3, limit);
+            }
+            return all(statement);
+        } catch (SQLException error) { throw failure(error); }
+    }
+
     @Override
     public List<EventRecord> findDue(Instant now, int limit) {
         try (Connection connection = connections.open();

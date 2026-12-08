@@ -6,7 +6,7 @@
 
 EventMesh explores the reliability problems behind asynchronous integrations: duplicate requests, transient failures, retry scheduling, event persistence, and replay-safe processing.
 
-> **Status:** v0.3.0 alpha. The Java core supports local journal storage and a PostgreSQL JDBC event outbox. PostgreSQL workers coordinate using database-backed leases. It is not yet a horizontally scaled broker or a production webhook service.
+> **Status:** v0.4.0 alpha. The Java core supports local journal storage and a PostgreSQL JDBC event outbox. PostgreSQL workers coordinate using database-backed leases. It is not yet a horizontally scaled broker or a production webhook service.
 
 ## Current capabilities
 
@@ -49,6 +49,10 @@ The demo handler writes accepted events to stdout. The journal persists event st
 
 See [PostgreSQL setup and outbox transaction guide](docs/postgresql.md). GitHub CI tests the JDBC adapter against PostgreSQL 16. The existing local CLI remains journal-backed; PostgreSQL integration is available through the Java API. Apply both migrations and use PostgresWorker for database-backed dispatch. See [worker coordination](docs/workers.md).
 
+## HTTP API
+
+An optional Spring Boot service provides authenticated event publication, idempotency conflict detection, tenant-scoped status lookup, bounded recent-event lists, health endpoints and an OpenAPI contract. See [HTTP setup](docs/http-api.md). The Java core and local CLI remain dependency-free. Apply all three SQL migrations. HTTP ingestion does not start delivery workers automatically.
+
 ## Core lifecycle
 
 ```text
@@ -90,7 +94,7 @@ Invoke event-type handler
 - [x] Retry scheduling and dead-letter state
 - [x] Deterministic test harness and CI
 - [x] PostgreSQL event store with transactional outbox
-- [ ] Spring Boot REST API and OpenAPI contract
+- [x] Spring Boot REST API and OpenAPI contract
 - [ ] Webhook subscriptions, signing, timeout and response policy
 - [x] Worker leases and multi-process concurrency control
 - [ ] Kafka adapter and replay tooling
