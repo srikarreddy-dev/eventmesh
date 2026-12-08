@@ -1,23 +1,19 @@
-# EventMesh HTTP API (v0.4)
+# EventMesh HTTP API (v0.5)
 
-Java 17 and Gradle 8.14.3. Apply db/migrations/001_events.sql, 002_worker_leases.sql and 003_tenant_recent.sql in order. The API is a separate Spring Boot 4.2.0 subproject; make test still needs only Java.
+Java 17 and Gradle 8.14.3. Apply db/migrations/001_events.sql, 002_worker_leases.sql, 003_tenant_recent.sql and 004_webhooks.sql in order. The API is a separate Spring Boot 4.2.0 subproject; `make test` still needs only Java.
 
-Configure EVENTMESH_JDBC_URL, EVENTMESH_DB_USER, EVENTMESH_DB_PASSWORD, EVENTMESH_TENANT and EVENTMESH_API_TOKEN. Generate an independent 32–256 character URL-safe secret; do not commit it.
+Configure EVENTMESH_JDBC_URL, EVENTMESH_DB_USER, EVENTMESH_DB_PASSWORD, EVENTMESH_TENANT, EVENTMESH_API_TOKEN and EVENTMESH_WEBHOOK_ENCRYPTION_KEY. The API token must be a 32–256 character URL-safe secret. The webhook encryption key must be base64 encoding of exactly 32 random bytes. Store both outside source control. See [signed webhooks](webhooks.md) for key handling.
 
     gradle :api:bootRun
 
 Default bind is 127.0.0.1:8080. EVENTMESH_BIND_ADDRESS and EVENTMESH_PORT override it. Do not expose this demonstration directly to the internet.
 
-    curl -i http://127.0.0.1:8080/v1/events \
-      -H "Authorization: Bearer $EVENTMESH_API_TOKEN" \
-      -H 'Idempotency-Key: invoice-100' \
-      -H 'Content-Type: application/json' \
-      --data '{"eventType":"invoice.created","payload":"INV-100"}'
+Publish an event with POST /v1/events and an Idempotency-Key header. New events return 201; identical retries return 200 and the original ID; a key reused with a different type or payload returns 409. Payload is a string, including serialized JSON if desired.
 
-New events return 201; identical retries return 200 and original ID; conflicting payload or type returns 409. The Java core retains its original duplicate semantics. Payload is a string, including serialized JSON if desired.
+Manage webhooks with POST/GET /v1/webhook-subscriptions, DELETE /v1/webhook-subscriptions/{id}, and GET /v1/webhook-subscriptions/{id}/deliveries. Creation returns a signing secret once. Delivery is handled by a separate worker process; start it with:
 
-GET /v1/events/{id} looks up a tenant-qualified event. GET /v1/events returns up to 100 recent events with optional status and limit query parameters. Neither exposes payload, key, lease tokens or raw errors. No cursor pagination. A single token maps to one configured tenant per process. Health and OpenAPI are public on this listener. Readiness checks database/schema reachability, not worker health.
+    gradle :api:bootRun --args='--spring.main.web-application-type=none --eventmesh.webhook-worker.enabled=true'
 
-Requests require Content-Length and are capped at one million bytes; payload at 65,536 Java characters. Chunked uploads are not supported. No TLS termination, rate limiting, key rotation or external security audit. Workers are separate Java consumers; the HTTP service only ingests and inspects events.
+GET /v1/events/{id} and GET /v1/events list status for the configured tenant. Event status responses omit payloads, keys, lease tokens and raw delivery errors. A single bearer token maps to one configured tenant per process; this is not a user directory or general-purpose multi-tenant authentication system. Health and OpenAPI are public on the configured listener.
 
-Run gradle :api:test :api:bootJar against a disposable migrated PostgreSQL database using database environment variables. Never use production databases for tests.
+Requests require Content-Length and are capped at one million bytes; event payloads at 65,536 Java characters. Chunked uploads are not supported. No TLS termination, rate limiting, API key rotation or external security audit is provided. Run `gradle :api:test :api:bootJar` against a disposable migrated PostgreSQL database. Never use production databases for tests.

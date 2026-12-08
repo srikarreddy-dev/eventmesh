@@ -49,7 +49,7 @@ The demo handler writes accepted events to stdout. The journal persists event st
 
 ## PostgreSQL mode
 
-See [PostgreSQL setup and outbox transaction guide](docs/postgresql.md). GitHub CI tests the JDBC adapter against PostgreSQL 16. The existing local CLI remains journal-backed; PostgreSQL integration is available through the Java API. Apply both migrations and use PostgresWorker for database-backed dispatch. See [worker coordination](docs/workers.md).
+See [PostgreSQL setup and outbox transaction guide](docs/postgresql.md). GitHub CI tests the JDBC adapter against PostgreSQL 16. The existing local CLI remains journal-backed; PostgreSQL integration is available through the Java API. Apply all four migrations and use PostgresWorker for database-backed dispatch. See [worker coordination](docs/workers.md).
 
 ## HTTP API
 

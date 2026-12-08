@@ -3,12 +3,13 @@ package dev.srikar.eventmesh.api.webhook;
 import dev.srikar.eventmesh.EventRecord;
 import dev.srikar.eventmesh.EventStatus;
 import dev.srikar.eventmesh.PostgresEventStore;
-import java.net.URI;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.MethodOrderer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import static org.junit.jupiter.api.Assertions.*;
@@ -18,13 +19,14 @@ import static org.junit.jupiter.api.Assertions.*;
         "eventmesh.api-token=integration-test-only-token-123456789",
         "eventmesh.webhook-encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 })
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class WebhookIntegrationTest {
     @Autowired WebhookSubscriptionService subscriptions;
     @Autowired WebhookStore webhookStore;
     @Autowired WebhookSecretCipher cipher;
     @Autowired PostgresEventStore eventStore;
 
-    @Test void newEventsFanOutAndSecretsAreEncrypted() throws Exception {
+    @Test @Order(1) void newEventsFanOutAndSecretsAreEncrypted() throws Exception {
         var created = subscriptions.create("api-test-tenant",
                 "https://hooks.example.com/events", "invoice.created");
         assertEquals(43, created.secret().length());
@@ -44,7 +46,7 @@ class WebhookIntegrationTest {
         assertEquals(1, webhookStore.countDeliveries(created.subscription().id()));
     }
 
-    @Test void matchingAndWildcardSubscriptionsAreTenantScoped() {
+    @Test @Order(2) void matchingAndWildcardSubscriptionsAreTenantScoped() {
         var own = subscriptions.create("api-test-tenant",
                 "https://hooks.example.com/own", "invoice.created");
         var wildcard = subscriptions.create("api-test-tenant",
@@ -63,7 +65,7 @@ class WebhookIntegrationTest {
         subscriptions.disable("other-tenant", other.subscription().id());
     }
 
-    @Test void workerSignsRequestsAndPersistsSuccessfulDelivery() throws Exception {
+    @Test @Order(3) void workerSignsRequestsAndPersistsSuccessfulDelivery() throws Exception {
         var created = subscriptions.create("api-test-tenant",
                 "https://hooks.example.com/signed-" + UUID.randomUUID(), "invoice.signed");
         Instant now = Instant.now();
@@ -94,7 +96,7 @@ class WebhookIntegrationTest {
         assertEquals(204, history.get(0).lastStatusCode());
     }
 
-    @Test void retryableHttpResponseIsScheduledAndRecorded() {
+    @Test @Order(4) void retryableHttpResponseIsScheduledAndRecorded() {
         var created = subscriptions.create("api-test-tenant",
                 "https://hooks.example.com/retry-" + UUID.randomUUID(), "invoice.retry");
         Instant now = Instant.now();
