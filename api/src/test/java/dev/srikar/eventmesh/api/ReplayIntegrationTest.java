@@ -24,11 +24,11 @@ class ReplayIntegrationTest {
     @Autowired KafkaTargetStore targetStore;
 
     @Test void replayCreatesNewIdentityPreservesPayloadAndFansOutOnce() {
-        var target=targets.create("api-test-tenant","replay.events","invoice.replayed");
         Instant now=Instant.now();
         var original=events.publish(new EventRecord(UUID.randomUUID(),"api-test-tenant",
                 UUID.randomUUID().toString(),"invoice.replayed","{\"invoice\":\"R-1\"}",
                 EventStatus.PENDING,0,now,now,null)).event();
+        var target=targets.create("api-test-tenant","replay.events","invoice.replayed");
         var first=replays.replay("api-test-tenant",original.id(),"replay-request-001");
         assertFalse(first.duplicate());
         assertNotEquals(original.id(),first.replayEvent().id());

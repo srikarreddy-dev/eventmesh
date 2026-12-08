@@ -54,7 +54,7 @@ See [PostgreSQL setup and outbox transaction guide](docs/postgresql.md). GitHub 
 
 ## HTTP API
 
-An optional Spring Boot service provides authenticated event publication, idempotency conflict detection, tenant-scoped status lookup, bounded recent-event lists, health endpoints and an OpenAPI contract. See [HTTP setup](docs/http-api.md). The Java core and local CLI remain dependency-free. Apply all five SQL migrations. HTTP ingestion does not start event or webhook delivery workers automatically. See [signed webhook setup](docs/webhooks.md).
+An optional Spring Boot service provides authenticated event publication, idempotency conflict detection, tenant-scoped status lookup, bounded recent-event lists, health endpoints and an OpenAPI contract. See [HTTP setup](docs/http-api.md). The Java core and local CLI remain dependency-free. Apply all five SQL migrations. HTTP ingestion does not start event, webhook or Kafka delivery workers automatically. See [signed webhook setup](docs/webhooks.md).
 
 ## Core lifecycle
 

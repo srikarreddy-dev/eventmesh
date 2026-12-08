@@ -12,7 +12,7 @@ Start the separate producer worker with:
 
     gradle :api:bootRun --args='--spring.main.web-application-type=none --eventmesh.kafka.enabled=true'
 
-The worker uses a database lease per target delivery, a stable Kafka key equal to the EventMesh event ID, and headers for event ID, tenant, event type and delivery ID. Producer-level idempotence reduces duplicates within a producer session, but database retries or a crash after broker acknowledgement can still duplicate a message. Consumers must deduplicate by event/delivery identity. The worker retries failures with capped exponential backoff and dead-letters after eight persisted attempts. It does not create topics or manage consumer groups.
+The worker uses a database lease per target delivery, a stable Kafka key equal to the EventMesh event ID, and headers for event ID, tenant, event type and delivery ID. Each claim is fenced by a random lease token and owner; a stale worker cannot overwrite a newer delivery state. Producer-level idempotence reduces duplicates within a producer session, but database retries or a crash after broker acknowledgement can still duplicate a message. Consumers must deduplicate by event/delivery identity. The worker retries failures with capped exponential backoff and dead-letters after eight persisted attempts. It does not create topics or manage consumer groups.
 
 ## Replay
 
