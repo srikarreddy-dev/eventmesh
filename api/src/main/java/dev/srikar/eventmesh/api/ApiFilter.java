@@ -26,7 +26,8 @@ final class ApiFilter extends OncePerRequestFilter {
         }
         if (request.getMethod().equals("POST")) {
             long length = request.getContentLengthLong();
-            if (length < 0 || request.getHeader("Transfer-Encoding") != null) {
+            boolean bodylessReplay = path.matches("/v1/events/[0-9a-fA-F-]{36}/replay");
+            if ((!bodylessReplay && length < 0) || request.getHeader("Transfer-Encoding") != null) {
                 reject(response, 411, "content_length_required");
                 return;
             }

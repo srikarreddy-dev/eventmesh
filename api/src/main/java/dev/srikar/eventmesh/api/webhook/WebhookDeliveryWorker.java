@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import org.springframework.stereotype.Component;
+import dev.srikar.eventmesh.api.EventEnvelopeJson;
 
 @Component
 public final class WebhookDeliveryWorker {
@@ -23,7 +24,6 @@ public final class WebhookDeliveryWorker {
         this.transport = transport;
     }
 
-    public record Envelope(String id, String tenantId, String eventType, String payload, Instant createdAt) { }
     public record Summary(int attempted, int delivered, int retried, int deadLettered, int lostLeases) { }
 
     public Summary dispatchDue(String owner, int limit) {
@@ -58,8 +58,8 @@ public final class WebhookDeliveryWorker {
         Integer status = null;
         try {
             byte[] secret = cipher.decrypt(claim.encryptedSecret());
-            String body = serialize(new Envelope(claim.eventId().toString(), claim.tenantId(),
-                    claim.eventType(), claim.payload(), claim.eventCreatedAt()));
+            String body = EventEnvelopeJson.serialize(claim.eventId().toString(), claim.tenantId(),
+                    claim.eventType(), claim.payload(), claim.eventCreatedAt());
             long timestamp = Instant.now().getEpochSecond();
             var headers = Map.of(
                     "Content-Type", "application/json",
@@ -84,38 +84,6 @@ public final class WebhookDeliveryWorker {
             return Outcome.retry(status, delay(claim.attempts(), Duration.ZERO),
                     failure.getClass().getSimpleName());
         }
-    }
-
-    /** Small deterministic JSON encoder; the signed bytes are exactly those sent on the wire. */
-    static String serialize(Envelope event) {
-        return "{\"id\":" + quote(event.id())
-                + ",\"tenantId\":" + quote(event.tenantId())
-                + ",\"eventType\":" + quote(event.eventType())
-                + ",\"payload\":" + quote(event.payload())
-                + ",\"createdAt\":" + quote(event.createdAt().toString()) + "}";
-    }
-
-    private static String quote(String value) {
-        StringBuilder out = new StringBuilder(value.length() + 2).append('"');
-        for (int i = 0; i < value.length(); i++) {
-            char c = value.charAt(i);
-            switch (c) {
-                case '"' -> out.append("\\\"");
-                case '\\' -> out.append("\\\\");
-                case '\b' -> out.append("\\b");
-                case '\f' -> out.append("\\f");
-                case '\n' -> out.append("\\n");
-                case '\r' -> out.append("\\r");
-                case '\t' -> out.append("\\t");
-                default -> {
-                    if (c < 0x20) {
-                        String hex = Integer.toHexString(c);
-                        out.append("\\u").append("0".repeat(4 - hex.length())).append(hex);
-                    } else out.append(c);
-                }
-            }
-        }
-        return out.append('"').toString();
     }
 
     private static Duration delay(int attempts, Duration retryAfter) {

@@ -91,6 +91,7 @@ public final class PostgresEventStore implements EventStore {
         }
         if (inserted != null) {
             enqueueWebhookDeliveries(connection, inserted);
+            enqueueKafkaDeliveries(connection, inserted);
             return new PublishResult(inserted, false);
         }
         EventRecord existing = findByKey(connection, candidate.tenantId(), candidate.idempotencyKey())
@@ -116,6 +117,38 @@ public final class PostgresEventStore implements EventStore {
             statement.setString(4, event.tenantId());
             statement.setString(5, event.eventType());
             statement.executeUpdate();
+        }
+    }
+
+    /** Fan out matching Kafka targets in the same publication transaction. */
+    private static void enqueueKafkaDeliveries(Connection connection, EventRecord event)
+            throws SQLException {
+        String sql = """
+                INSERT INTO eventmesh_kafka_deliveries
+                    (id, event_id, target_id, status, attempts, next_attempt_at, created_at)
+                SELECT gen_random_uuid(), ?, id, 'PENDING', 0, ?, ?
+                FROM eventmesh_kafka_targets
+                WHERE tenant_id=? AND enabled=true AND (event_type=? OR event_type='*')
+                ON CONFLICT (event_id, target_id) DO NOTHING
+                """;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, event.id());
+            statement.setObject(2, utc(event.createdAt()));
+            statement.setObject(3, utc(event.createdAt()));
+            statement.setString(4, event.tenantId());
+            statement.setString(5, event.eventType());
+            statement.executeUpdate();
+        }
+    }
+
+    /** Tenant-qualified lookup on a caller-owned transaction. */
+    public Optional<EventRecord> findByTenantAndId(Connection connection, String tenantId, UUID id)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT " + COLUMNS + " FROM eventmesh_events WHERE tenant_id=? AND id=?")) {
+            statement.setString(1, tenantId);
+            statement.setObject(2, id);
+            return first(statement);
         }
     }
 

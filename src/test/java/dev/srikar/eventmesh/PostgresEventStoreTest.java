@@ -28,6 +28,7 @@ public final class PostgresEventStoreTest {
             statement.execute(Files.readString(Path.of("db/migrations/001_events.sql")));
             statement.execute(Files.readString(Path.of("db/migrations/002_worker_leases.sql")));
             statement.execute(Files.readString(Path.of("db/migrations/004_webhooks.sql")));
+            statement.execute(Files.readString(Path.of("db/migrations/005_kafka_replay.sql")));
             statement.execute("CREATE TABLE IF NOT EXISTS eventmesh_test_business "
                     + "(id uuid PRIMARY KEY, description text NOT NULL)");
         }
