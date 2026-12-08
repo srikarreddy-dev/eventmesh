@@ -1,0 +1,56 @@
+package dev.srikar.eventmesh.api;
+
+import dev.srikar.eventmesh.EventRecord;
+import dev.srikar.eventmesh.EventStatus;
+import dev.srikar.eventmesh.PostgresEventStore;
+import dev.srikar.eventmesh.api.kafka.KafkaTargetService;
+import dev.srikar.eventmesh.api.kafka.KafkaTargetStore;
+import java.time.Instant;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest(properties={
+        "eventmesh.tenant=api-test-tenant",
+        "eventmesh.api-token=integration-test-only-token-123456789",
+        "eventmesh.webhook-encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+})
+class ReplayIntegrationTest {
+    @Autowired ReplayService replays;
+    @Autowired PostgresEventStore events;
+    @Autowired KafkaTargetService targets;
+    @Autowired KafkaTargetStore targetStore;
+
+    @Test void replayCreatesNewIdentityPreservesPayloadAndFansOutOnce() {
+        var target=targets.create("api-test-tenant","replay.events","invoice.replayed");
+        Instant now=Instant.now();
+        var original=events.publish(new EventRecord(UUID.randomUUID(),"api-test-tenant",
+                UUID.randomUUID().toString(),"invoice.replayed","{\"invoice\":\"R-1\"}",
+                EventStatus.DELIVERED,1,now,now,null)).event();
+        var first=replays.replay("api-test-tenant",original.id(),"replay-request-001");
+        assertFalse(first.duplicate());
+        assertNotEquals(original.id(),first.replayEvent().id());
+        assertEquals(original.payload(),first.replayEvent().payload());
+        assertEquals(original.eventType(),first.replayEvent().eventType());
+        assertEquals(EventStatus.PENDING,first.replayEvent().status());
+        assertEquals(1,targetStore.countDeliveries(target.id()));
+        var second=replays.replay("api-test-tenant",original.id(),"replay-request-001");
+        assertTrue(second.duplicate());
+        assertEquals(first.replayEvent().id(),second.replayEvent().id());
+        assertEquals(1,targetStore.countDeliveries(target.id()));
+        assertThrows(ReplayConflictException.class,
+                ()->replays.replay("api-test-tenant",UUID.randomUUID(),"replay-request-001"));
+        targets.disable("api-test-tenant",target.id());
+    }
+
+    @Test void replayCannotCrossTenantBoundary() {
+        Instant now=Instant.now();
+        var foreign=events.publish(new EventRecord(UUID.randomUUID(),"foreign-tenant",
+                UUID.randomUUID().toString(),"private.event","private",
+                EventStatus.PENDING,0,now,now,null)).event();
+        assertThrows(ReplayNotFoundException.class,
+                ()->replays.replay("api-test-tenant",foreign.id(),"cross-tenant-replay"));
+    }
+}
