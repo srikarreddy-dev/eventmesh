@@ -24,9 +24,13 @@ export const options = {
   },
 };
 
-export default function () {
+export function setup() {
+  return { runId: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) };
+}
+
+export default function (data) {
   if (!TOKEN) throw new Error('Set EVENTMESH_API_TOKEN before running the test');
-  const key = 'k6-' + __VU + '-' + __ITER;
+  const key = 'k6-' + data.runId + '-' + __VU + '-' + __ITER;
   const body = JSON.stringify({
     eventType: 'load.test',
     payload: JSON.stringify({ vu: __VU, iteration: __ITER, generatedAt: new Date().toISOString() }),

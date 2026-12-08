@@ -17,3 +17,7 @@ Spring Boot HTTP observations and explicit publish/replay/webhook/Kafka delivery
 Run the k6 script in `loadtest/eventmesh.js` against a disposable environment. See [load-test instructions](../loadtest/README.md). It creates persistent load.test events and checks the idempotent publish path and recent-event listing. Thresholds are starting guardrails, not evidence of achieved throughput. Record environment details and commit SHA for reproducible comparisons.
 
 Metrics endpoints require bearer authentication in the API filter. For production scraping, use a dedicated read-only token, TLS, network restrictions and a secret file. Tracing export may contain operational metadata; apply retention and access controls at the collector.
+
+## Compose deployment (v0.8)
+
+The Docker stack uses the Spring Boot OpenTelemetry starter and `management.opentelemetry.tracing.export.otlp.endpoint`. The collector receives OTLP/HTTP and writes basic trace summaries to its logs; it is not a persistent trace backend. Prometheus scrapes the authenticated API, including global backlog gauges. Headless worker-local metrics are not scraped by this configuration. See [deployment](deployment.md).
