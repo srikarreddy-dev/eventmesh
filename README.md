@@ -6,7 +6,7 @@
 
 EventMesh explores the reliability problems behind asynchronous integrations: duplicate requests, transient failures, retry scheduling, event persistence, and replay-safe processing.
 
-> **Status:** v0.6.0 alpha. The Java core supports local journal storage and a PostgreSQL JDBC event outbox. PostgreSQL workers coordinate using database-backed leases. It is not yet a horizontally scaled broker or a production webhook service.
+> **Status:** v0.7.0 alpha. The Java core supports local journal storage and a PostgreSQL JDBC event outbox. PostgreSQL workers coordinate using database-backed leases. It is not yet a horizontally scaled broker or a production webhook service.
 
 ## Current capabilities
 
@@ -25,6 +25,7 @@ EventMesh explores the reliability problems behind asynchronous integrations: du
 - HTTPS webhook subscriptions with encrypted signing secrets and transactional fan-out.
 - Per-destination delivery leases, HMAC-SHA256 signatures, bounded timeouts and response-aware retries.
 - Kafka targets with independent delivery tracking and an auditable, idempotent event replay API.
+- Prometheus metrics, delivery backlog gauges, OpenTelemetry traces and a repeatable k6 load-test harness.
 
 ## Quick start
 
@@ -101,7 +102,7 @@ Invoke event-type handler
 - [x] Webhook subscriptions, signing, timeout and response policy
 - [x] Worker leases and multi-process concurrency control
 - [x] Kafka adapter and replay tooling
-- [ ] Metrics, tracing, and load-test harness
+- [x] Metrics, tracing, and load-test harness
 
 ## Important limitations
 
