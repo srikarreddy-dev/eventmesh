@@ -42,6 +42,9 @@ public final class EventMeshEngine {
     }
 
     public synchronized DispatchSummary dispatchDue(int limit) {
+        if (store instanceof PostgresEventStore) {
+            throw new IllegalStateException("use PostgresWorker for PostgreSQL delivery");
+        }
         Instant now = clock.instant();
         int attempted = 0;
         int delivered = 0;
