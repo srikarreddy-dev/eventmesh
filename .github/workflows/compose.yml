@@ -20,6 +20,18 @@ jobs:
         run: docker compose up -d --build --wait --wait-timeout 240
       - name: Exercise real broker and monitoring
         run: python3 scripts/compose_smoke.py
+      - name: Exercise concurrency and recovery
+        run: python3 scripts/reliability_smoke.py
+      - name: Measure HTTP ingestion
+        run: python3 scripts/benchmark_http.py
+      - name: Upload measured benchmark
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eventmesh-http-benchmark
+          path: build/reliability/benchmark.json
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Diagnostics on failure
         if: failure()
         run: docker compose ps && docker compose logs --tail=120
