@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 import dev.srikar.eventmesh.api.EventEnvelopeJson;
 import dev.srikar.eventmesh.api.EventMeshMetrics;
 import org.springframework.beans.factory.annotation.Autowired;
+import dev.srikar.eventmesh.api.EventMeshMetrics;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Component
 public final class WebhookDeliveryWorker {
@@ -52,6 +54,8 @@ public final class WebhookDeliveryWorker {
                     && claim.attempts() + 1 >= MAX_ATTEMPTS) {
                 outcome = Outcome.dead(outcome.httpStatus(), "retry budget exhausted");
             }
+            if(metrics!=null) metrics.delivery("webhook",outcome.status().name().toLowerCase(),
+                    outcome.httpStatus(),System.nanoTime()-started);
             if (!store.complete(claim, outcome.status(), outcome.delay(),
                     outcome.httpStatus(), outcome.error())) {
                 lost++;

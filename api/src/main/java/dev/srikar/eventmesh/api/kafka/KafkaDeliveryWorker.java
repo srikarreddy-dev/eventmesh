@@ -3,6 +3,8 @@ package dev.srikar.eventmesh.api.kafka;
 import dev.srikar.eventmesh.api.EventEnvelopeJson;
 import dev.srikar.eventmesh.api.EventMeshMetrics;
 import org.springframework.beans.factory.annotation.Autowired;
+import dev.srikar.eventmesh.api.EventMeshMetrics;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Duration;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -38,6 +40,8 @@ public final class KafkaDeliveryWorker {
                     null,System.nanoTime()-started);
             if (outcome.status()==KafkaDeliveryStatus.RETRY_SCHEDULED && claim.attempts()+1>=MAX_ATTEMPTS)
                 outcome=Outcome.dead("Kafka retry budget exhausted");
+            if(metrics!=null) metrics.delivery("kafka",outcome.status().name().toLowerCase(),null,
+                    System.nanoTime()-started);
             if (!store.complete(claim,outcome.status(),outcome.delay(),outcome.error())) { lost++; continue; }
             switch(outcome.status()) {
                 case DELIVERED -> delivered++;
