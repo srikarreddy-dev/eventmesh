@@ -1,0 +1,126 @@
+openapi: 3.1.0
+info:
+  title: EventMesh API
+  version: 0.4.0
+  description: Single configured tenant; workers run separately.
+servers:
+  - url: http://127.0.0.1:8080
+security:
+  - bearerToken: []
+paths:
+  /v1/events:
+    post:
+      summary: Persist an event or return its original identity
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [eventType, payload]
+              properties:
+                eventType: {type: string, minLength: 1, maxLength: 128}
+                payload: {type: string, maxLength: 65536}
+      responses:
+        '201':
+          description: New event
+          headers:
+            Location: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublishResponse'}
+        '200':
+          description: Identical retry
+          headers:
+            Location: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublishResponse'}
+        '400': {description: Invalid request}
+        '401': {description: Unauthorized}
+        '409': {description: Idempotency conflict}
+        '411': {description: Content-Length required}
+        '413': {description: Request too large}
+        '415': {description: Unsupported media type}
+        '503': {description: Storage unavailable}
+    get:
+      summary: List recent events
+      parameters:
+        - name: status
+          in: query
+          schema: {$ref: '#/components/schemas/Status'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Recent events
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Event'}
+        '400': {description: Invalid request}
+        '401': {description: Unauthorized}
+        '503': {description: Storage unavailable}
+  /v1/events/{id}:
+    get:
+      summary: Inspect an event
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Event status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Event'}
+        '400': {description: Invalid request}
+        '401': {description: Unauthorized}
+        '404': {description: Event not found in this tenant}
+        '503': {description: Storage unavailable}
+  /health/live:
+    get:
+      security: []
+      responses:
+        '200': {description: HTTP process live}
+  /health/ready:
+    get:
+      security: []
+      responses:
+        '200': {description: Database and lease schema reachable}
+        '503': {description: Database or schema unavailable}
+components:
+  securitySchemes:
+    bearerToken:
+      type: http
+      scheme: bearer
+  schemas:
+    Status:
+      type: string
+      enum: [PENDING, RETRY_SCHEDULED, DELIVERED, DEAD_LETTER]
+    Event:
+      type: object
+      required: [id, tenantId, eventType, status, attempts, createdAt, nextAttemptAt]
+      properties:
+        id: {type: string, format: uuid}
+        tenantId: {type: string}
+        eventType: {type: string}
+        status: {$ref: '#/components/schemas/Status'}
+        attempts: {type: integer, minimum: 0}
+        createdAt: {type: string, format: date-time}
+        nextAttemptAt: {type: string, format: date-time}
+    PublishResponse:
+      type: object
+      required: [event, duplicate]
+      properties:
+        event: {$ref: '#/components/schemas/Event'}
+        duplicate: {type: boolean}
