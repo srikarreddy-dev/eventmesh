@@ -24,7 +24,7 @@ public final class EventMeshBacklogMetrics {
         refreshFailures=meters.counter("eventmesh.backlog.refresh.failures");
     }
     @PostConstruct void initialize(){refresh();}
-    @Scheduled(fixedDelayString="\${eventmesh.metrics.backlog-refresh-ms:15000}")
+    @Scheduled(fixedDelayString="$" + "{eventmesh.metrics.backlog-refresh-ms:15000}")
     public void refresh() {
         try(Connection c=source.getConnection()) {
             events.set(count(c,"SELECT count(*) FROM eventmesh_events WHERE status IN ('PENDING','RETRY_SCHEDULED')"));

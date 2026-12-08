@@ -51,11 +51,11 @@ The demo handler writes accepted events to stdout. The journal persists event st
 
 ## PostgreSQL mode
 
-See [PostgreSQL setup and outbox transaction guide](docs/postgresql.md). GitHub CI tests the JDBC adapter against PostgreSQL 16. The existing local CLI remains journal-backed; PostgreSQL integration is available through the Java API. Apply all five migrations and use PostgresWorker for database-backed dispatch. See [worker coordination](docs/workers.md) and [Kafka/replay](docs/kafka-replay.md).
+See [PostgreSQL setup and outbox transaction guide](docs/postgresql.md). GitHub CI tests the JDBC adapter against PostgreSQL 16. The existing local CLI remains journal-backed; PostgreSQL integration is available through the Java API. Apply all five migrations and use PostgresWorker for database-backed dispatch. See [worker coordination](docs/workers.md), [Kafka/replay](docs/kafka-replay.md) and [observability](docs/observability.md).
 
 ## HTTP API
 
-An optional Spring Boot service provides authenticated event publication, idempotency conflict detection, tenant-scoped status lookup, bounded recent-event lists, health endpoints and an OpenAPI contract. See [HTTP setup](docs/http-api.md). The Java core and local CLI remain dependency-free. Apply all five SQL migrations. HTTP ingestion does not start event, webhook or Kafka delivery workers automatically. See [signed webhook setup](docs/webhooks.md).
+An optional Spring Boot service provides authenticated event publication, idempotency conflict detection, tenant-scoped status lookup, bounded recent-event lists, health endpoints and an OpenAPI contract. See [HTTP setup](docs/http-api.md). The Java core and local CLI remain dependency-free. Apply all five SQL migrations. HTTP ingestion does not start event, webhook or Kafka delivery workers automatically. See [signed webhook setup](docs/webhooks.md) and [observability](docs/observability.md).
 
 ## Core lifecycle
 

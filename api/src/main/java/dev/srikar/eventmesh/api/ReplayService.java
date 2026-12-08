@@ -18,7 +18,6 @@ public final class ReplayService {
     private final DataSource source;
     private final PostgresEventStore events;
     private final EventMeshMetrics metrics;
-    private final EventMeshMetrics metrics;
     public ReplayService(DataSource source, PostgresEventStore events, EventMeshMetrics metrics) {
         this.source = source; this.events = events; this.metrics = metrics;
     }

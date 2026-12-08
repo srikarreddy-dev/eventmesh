@@ -1,6 +1,6 @@
 # EventMesh HTTP API (v0.7)
 
-Java 17 and Gradle 8.14.3. Apply db/migrations/001_events.sql, 002_worker_leases.sql, 003_tenant_recent.sql 004_webhooks.sql and 005_kafka_replay.sql in order. The API is a separate Spring Boot 4.2.0 subproject; `make test` still needs only Java.
+Java 17 and Gradle 8.14.3. Apply db/migrations/001_events.sql, 002_worker_leases.sql, 003_tenant_recent.sql, 004_webhooks.sql and 005_kafka_replay.sql in order. The API is a separate Spring Boot 4.2.0 subproject; `make test` still needs only Java.
 
 Configure EVENTMESH_JDBC_URL, EVENTMESH_DB_USER, EVENTMESH_DB_PASSWORD, EVENTMESH_TENANT, EVENTMESH_API_TOKEN and EVENTMESH_WEBHOOK_ENCRYPTION_KEY. The API token must be a 32–256 character URL-safe secret. The webhook encryption key must be base64 encoding of exactly 32 random bytes. Store both outside source control. See [signed webhooks](webhooks.md) for key handling.
 
