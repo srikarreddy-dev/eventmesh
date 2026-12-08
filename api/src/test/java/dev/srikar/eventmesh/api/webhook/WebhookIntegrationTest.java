@@ -24,6 +24,7 @@ class WebhookIntegrationTest {
     @Autowired WebhookSubscriptionService subscriptions;
     @Autowired WebhookStore webhookStore;
     @Autowired WebhookSecretCipher cipher;
+    @Autowired com.fasterxml.jackson.databind.ObjectMapper mapper;
     @Autowired PostgresEventStore eventStore;
 
     @Test @Order(1) void newEventsFanOutAndSecretsAreEncrypted() throws Exception {
@@ -79,7 +80,6 @@ class WebhookIntegrationTest {
             captured.set(headers);
             return new WebhookTransport.Response(204, java.time.Duration.ZERO);
         };
-        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
         var worker = new WebhookDeliveryWorker(webhookStore, cipher, fake, mapper);
         var summary = worker.dispatchDue("integration-worker", 100);
         assertTrue(summary.delivered() >= 1);
@@ -106,7 +106,7 @@ class WebhookIntegrationTest {
         var fake = (WebhookTransport) (uri, headers, body) ->
                 new WebhookTransport.Response(429, java.time.Duration.ofMinutes(1));
         var worker = new WebhookDeliveryWorker(webhookStore, cipher, fake,
-                new com.fasterxml.jackson.databind.ObjectMapper());
+                mapper);
         var summary = worker.dispatchDue("retry-worker", 100);
         assertTrue(summary.retried() >= 1);
         var history = webhookStore.recentDeliveries("api-test-tenant", created.subscription().id(), 10);
