@@ -22,7 +22,6 @@ final class EventController {
     private final PostgresEventStore store;
     private final ApiIdentity identity;
     private final EventMeshMetrics metrics;
-    private final EventMeshMetrics metrics;
     EventController(PostgresEventStore store, ApiIdentity identity, EventMeshMetrics metrics) {
         this.store = store;
         this.identity = identity;
