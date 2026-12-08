@@ -104,8 +104,7 @@ class WebhookIntegrationTest {
                 EventStatus.PENDING, 0, now, now, null));
         var fake = (WebhookTransport) (uri, headers, body) ->
                 new WebhookTransport.Response(429, java.time.Duration.ofMinutes(1));
-        var worker = new WebhookDeliveryWorker(webhookStore, cipher, fake,
-                mapper);
+        var worker = new WebhookDeliveryWorker(webhookStore, cipher, fake);
         var summary = worker.dispatchDue("retry-worker", 100);
         assertTrue(summary.retried() >= 1);
         var history = webhookStore.recentDeliveries("api-test-tenant", created.subscription().id(), 10);
