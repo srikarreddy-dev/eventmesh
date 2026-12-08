@@ -30,6 +30,7 @@ public final class KafkaProducerTransport implements KafkaTransport, AutoCloseab
         properties.put(ProducerConfig.RETRIES_CONFIG, "10");
         properties.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, "10000");
         properties.put(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG, "5000");
+        properties.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, "5000");
         properties.put(ProducerConfig.MAX_IN_FLIGHT_REQUESTS_PER_CONNECTION, "5");
         String protocol = environment.getProperty("eventmesh.kafka.security-protocol");
         if (protocol != null && !protocol.isBlank()) properties.put("security.protocol", protocol);

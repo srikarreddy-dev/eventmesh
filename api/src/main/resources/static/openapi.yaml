@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: EventMesh API
-  version: 0.7.0
+  version: 0.8.0
   description: Tenant-scoped event ingestion and signed webhook subscriptions.
 servers:
   - url: http://127.0.0.1:8080

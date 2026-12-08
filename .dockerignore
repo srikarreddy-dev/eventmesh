@@ -1,0 +1,9 @@
+.git
+.gradle
+**/build
+**/out
+.env
+.env.*
+.eventmesh-local
+*.journal
+.idea

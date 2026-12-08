@@ -5,3 +5,6 @@ out/
 *.journal
 .idea/
 .DS_Store
+
+.env
+.eventmesh-local/

@@ -1,0 +1,152 @@
+name: eventmesh
+
+x-app-env: &app-env
+  EVENTMESH_JDBC_URL: jdbc:postgresql://postgres:5432/eventmesh
+  EVENTMESH_DB_USER: eventmesh
+  EVENTMESH_DB_PASSWORD: "${EVENTMESH_DB_PASSWORD:?Run python scripts/devstack.py up first}"
+  EVENTMESH_TENANT: local-demo
+  EVENTMESH_API_TOKEN: "${EVENTMESH_API_TOKEN:?Run python scripts/devstack.py up first}"
+  EVENTMESH_WEBHOOK_ENCRYPTION_KEY: "${EVENTMESH_WEBHOOK_ENCRYPTION_KEY:?Run python scripts/devstack.py up first}"
+  EVENTMESH_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318/v1/traces
+  OTEL_TRACES_SAMPLING_PROBABILITY: "1.0"
+
+x-app: &app
+  image: eventmesh-local:dev
+  init: true
+  restart: unless-stopped
+  environment: *app-env
+  networks: [backend]
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: eventmesh
+      POSTGRES_USER: eventmesh
+      POSTGRES_PASSWORD: "${EVENTMESH_DB_PASSWORD:?Generate local credentials first}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U eventmesh -d eventmesh"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks: [backend]
+    restart: unless-stopped
+
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 10s
+      retries: 18
+    networks: [backend]
+    restart: unless-stopped
+
+  collector:
+    image: otel/opentelemetry-collector:0.133.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./observability/collector.yml:/etc/otelcol/config.yaml:ro
+    networks: [backend]
+    restart: unless-stopped
+
+  api:
+    <<: *app
+    build: .
+    environment:
+      <<: *app-env
+      EVENTMESH_BIND_ADDRESS: 0.0.0.0
+      EVENTMESH_KAFKA_ENABLED: "false"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      collector:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  webhook-worker:
+    <<: *app
+    pull_policy: never
+    command: ["--spring.main.web-application-type=none", "--eventmesh.webhook-worker.enabled=true"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  kafka-worker:
+    <<: *app
+    pull_policy: never
+    command: ["--spring.main.web-application-type=none", "--eventmesh.kafka.enabled=true"]
+    depends_on:
+      api:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./observability/prometheus-compose.yml:/etc/prometheus/prometheus.yml:ro
+      - ./.eventmesh-local/prometheus-token:/etc/prometheus/eventmesh-token:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [backend]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: "${EVENTMESH_GRAFANA_PASSWORD:?Generate local credentials first}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on: [prometheus]
+    networks: [backend]
+    restart: unless-stopped
+
+networks:
+  backend:
+
+volumes:
+  postgres-data:
+  kafka-data:
+  prometheus-data:
+  grafana-data:
