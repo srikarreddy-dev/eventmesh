@@ -44,6 +44,10 @@ public final class WebhookDeliveryWorker {
                     && claim.attempts() + 1 >= MAX_ATTEMPTS) {
                 outcome = Outcome.dead(outcome.httpStatus(), "retry budget exhausted");
             }
+            if (outcome.status() == WebhookDeliveryStatus.RETRY_SCHEDULED
+                    && claim.attempts() + 1 >= MAX_ATTEMPTS) {
+                outcome = Outcome.dead(outcome.httpStatus(), "retry budget exhausted");
+            }
             if (!store.complete(claim, outcome.status(), outcome.delay(),
                     outcome.httpStatus(), outcome.error())) {
                 lost++;

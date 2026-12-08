@@ -58,6 +58,9 @@ class WebhookIntegrationTest {
         assertEquals(1, webhookStore.countDeliveries(own.subscription().id()));
         assertEquals(1, webhookStore.countDeliveries(wildcard.subscription().id()));
         assertEquals(0, webhookStore.countDeliveries(other.subscription().id()));
+        subscriptions.disable("api-test-tenant", own.subscription().id());
+        subscriptions.disable("api-test-tenant", wildcard.subscription().id());
+        subscriptions.disable("other-tenant", other.subscription().id());
     }
 
     @Test void workerSignsRequestsAndPersistsSuccessfulDelivery() throws Exception {

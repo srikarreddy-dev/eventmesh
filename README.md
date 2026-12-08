@@ -22,6 +22,8 @@ EventMesh explores the reliability problems behind asynchronous integrations: du
 - Lease-token fencing rejects stale or expired delivery-state updates.
 - Concurrent PostgreSQL workers claim due rows using FOR UPDATE SKIP LOCKED.
 - Expired leases can be reclaimed after worker failure.
+- HTTPS webhook subscriptions with encrypted signing secrets and transactional fan-out.
+- Per-destination delivery leases, HMAC-SHA256 signatures, bounded timeouts and response-aware retries.
 
 ## Quick start
 

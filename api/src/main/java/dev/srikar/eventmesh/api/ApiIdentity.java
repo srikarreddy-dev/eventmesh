@@ -11,7 +11,7 @@ public final class ApiIdentity {
     private final String tenant;
     private final byte[] expected;
 
-    ApiIdentity(Environment environment) {
+    public ApiIdentity(Environment environment) {
         String tenant = environment.getProperty("eventmesh.tenant", "");
         String token = environment.getProperty("eventmesh.api-token", "");
         if (tenant.isBlank() || tenant.length() > 128 || token.length() < 32

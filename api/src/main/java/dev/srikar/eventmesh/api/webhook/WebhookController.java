@@ -61,7 +61,7 @@ public final class WebhookController {
     }
 
     @GetMapping("/{id}/deliveries")
-    List<WebhookDeliveryView> deliveries(@PathVariable UUID id,
+    List<WebhookDeliveryView> deliveries(@PathVariable("id") UUID id,
             @RequestParam(name="limit", defaultValue="20") int limit) {
         if (limit < 1 || limit > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         var owned = service.list(identity.tenant()).stream().anyMatch(s -> s.id().equals(id));
