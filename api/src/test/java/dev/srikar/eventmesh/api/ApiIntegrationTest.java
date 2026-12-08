@@ -100,4 +100,36 @@ class ApiIntegrationTest {
         assertEquals(204, request("DELETE", "/v1/webhook-subscriptions/" + id, TOKEN, null, null).statusCode());
     }
 
+    @Test void kafkaTargetApiCreatesListsAndDisables() throws Exception {
+        var created = request("POST", "/v1/kafka-targets", TOKEN, null,
+                "{\"topic\":\"api.billing.events\",\"eventType\":\"invoice.created\"}");
+        assertEquals(201, created.statusCode(), created.body());
+        String id = created.body().split("\"id\":\"")[1].split("\"")[0];
+        var listed = request("GET", "/v1/kafka-targets", TOKEN, null, null);
+        assertEquals(200, listed.statusCode());
+        assertTrue(listed.body().contains(id));
+        assertEquals(204, request("DELETE", "/v1/kafka-targets/" + id, TOKEN, null, null).statusCode());
+    }
+
+    @Test void replayApiIsIdempotentAndTenantScoped() throws Exception {
+        Instant now = Instant.now();
+        var source = store.publish(new EventRecord(UUID.randomUUID(), "api-test-tenant",
+                UUID.randomUUID().toString(), "api.replay", "{\"v\":1}",
+                EventStatus.DELIVERED, 1, now, now, null)).event();
+        var first = request("POST", "/v1/events/" + source.id() + "/replay", TOKEN,
+                "api-replay-001", "{}");
+        assertEquals(201, first.statusCode(), first.body());
+        String replayId = first.body().split("\"replayEventId\":\"")[1].split("\"")[0];
+        assertNotEquals(source.id().toString(), replayId);
+        var again = request("POST", "/v1/events/" + source.id() + "/replay", TOKEN,
+                "api-replay-001", "{}");
+        assertEquals(200, again.statusCode(), again.body());
+        assertTrue(again.body().contains(replayId));
+        var foreign = store.publish(new EventRecord(UUID.randomUUID(), "foreign-tenant",
+                UUID.randomUUID().toString(), "api.replay", "private",
+                EventStatus.PENDING, 0, now, now, null)).event();
+        assertEquals(404, request("POST", "/v1/events/" + foreign.id() + "/replay", TOKEN,
+                "api-replay-foreign", "{}").statusCode());
+    }
+
 }

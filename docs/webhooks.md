@@ -1,6 +1,6 @@
 # Signed webhook delivery (v0.5)
 
-Apply migrations 001 through 004 in order. The API needs EVENTMESH_WEBHOOK_ENCRYPTION_KEY: base64 encoding of exactly 32 random bytes. Keep it in a secret manager, back it up securely, and never commit it. Losing or rotating this key without re-encrypting subscription secrets makes existing subscriptions undeliverable. No automatic key rotation is implemented.
+Apply migrations 001 through 005 in order. The API needs EVENTMESH_WEBHOOK_ENCRYPTION_KEY: base64 encoding of exactly 32 random bytes. Keep it in a secret manager, back it up securely, and never commit it. Losing or rotating this key without re-encrypting subscription secrets makes existing subscriptions undeliverable. No automatic key rotation is implemented.
 
 Create a subscription with POST /v1/webhook-subscriptions using endpointUrl and eventType. The endpoint must use HTTPS on port 443, contain no userinfo or fragment, and use a public DNS hostname (no literal IPs, local suffixes or reserved suffixes). Use '*' to receive all event types. The signing secret is returned once; copy it into the receiver's secret store. Listing never returns it again. DELETE disables a subscription; it does not erase its delivery history. Subscriptions only receive events published after the subscription is created.
 

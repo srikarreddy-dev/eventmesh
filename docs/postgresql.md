@@ -1,6 +1,6 @@
 # PostgreSQL persistence and transactional outbox
 
-Apply db/migrations/001_events.sql, 002_worker_leases.sql, 003_tenant_recent.sql and 004_webhooks.sql in order to a dedicated database before constructing PostgresEventStore. Migration 004 creates the webhook subscription and delivery tables; PostgreSQL publication now fans out to matching subscriptions in the same transaction. The JDBC driver is a runtime dependency; Java sources use only java.sql. Supply a connection factory returning a fresh, auto-commit connection for each store operation. Configure credentials outside source code; use TLS and least-privilege roles in real deployments.
+Apply db/migrations/001_events.sql, 002_worker_leases.sql, 003_tenant_recent.sql, 004_webhooks.sql and 005_kafka_replay.sql in order to a dedicated database before constructing PostgresEventStore. Migration 004 creates webhook subscriptions and deliveries; migration 005 creates Kafka targets/deliveries and replay audit records. PostgreSQL publication fans out to matching webhook and Kafka targets in the same transaction. The JDBC driver is a runtime dependency; Java sources use only java.sql. Supply a connection factory returning a fresh, auto-commit connection for each store operation. Configure credentials outside source code; use TLS and least-privilege roles in real deployments.
 
 ## Atomic publication
 
