@@ -41,7 +41,8 @@ def eventually(fn, description, seconds=75):
         try:
             if fn():
                 return
-        except (URLError, TimeoutError):
+        except (URLError, TimeoutError, ConnectionError):
+            # A restarting service can reset a connection before HTTP headers arrive.
             pass
         time.sleep(2)
     raise AssertionError(description)
