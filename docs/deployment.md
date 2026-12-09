@@ -1,4 +1,4 @@
-# Local deployment (v0.8)
+# Local deployment (v1.0)
 
 Requires Docker Engine/Desktop with Compose v2, Python 3.9+ and enough local resources for seven containers plus the API (recommend 6 GB available RAM). From the repository root:
 

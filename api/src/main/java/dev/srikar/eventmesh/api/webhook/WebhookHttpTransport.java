@@ -35,7 +35,7 @@ public final class WebhookHttpTransport implements WebhookTransport, AutoCloseab
                 .setConnectionRequestTimeout(Timeout.ofSeconds(2))
                 .setResponseTimeout(Timeout.ofSeconds(5)).build();
         client = HttpClients.custom().setConnectionManager(connectionManager)
-                .setDefaultRequestConfig(requestConfig).disableRedirectHandling().build();
+                .setDefaultRequestConfig(requestConfig).disableRedirectHandling().disableAutomaticRetries().build();
     }
 
     @Override
@@ -47,20 +47,20 @@ public final class WebhookHttpTransport implements WebhookTransport, AutoCloseab
         return client.execute(request, response -> {
             int status = response.getCode();
             var retry = response.getFirstHeader("Retry-After");
-            return new Response(status, retry == null ? Duration.ZERO : parseRetryAfter(retry.getValue()));
+            return new Response(status, retry == null ? Duration.ZERO : parseRetryAfter(retry.getValue(), Instant.now()));
         });
     }
 
-    private static Duration parseRetryAfter(String value) {
+    static Duration parseRetryAfter(String value, Instant now) {
         try {
             long seconds = Long.parseLong(value.trim());
             return Duration.ofSeconds(Math.max(0, Math.min(seconds, 3600)));
         } catch (NumberFormatException ignored) {
             try {
                 Instant at = ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
-                return Duration.between(Instant.now(), at).isNegative()
-                        ? Duration.ZERO : Duration.between(Instant.now(), at).compareTo(Duration.ofHours(1)) > 0
-                        ? Duration.ofHours(1) : Duration.between(Instant.now(), at);
+                Duration delay = Duration.between(now, at);
+                if (delay.isNegative()) return Duration.ZERO;
+                return delay.compareTo(Duration.ofHours(1)) > 0 ? Duration.ofHours(1) : delay;
             } catch (DateTimeParseException invalid) { return Duration.ZERO; }
         }
     }

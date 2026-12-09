@@ -41,6 +41,20 @@ class WebhookSecurityTest {
         assertThrows(java.security.GeneralSecurityException.class, () -> cipher.decrypt(encrypted));
     }
 
+    @Test void retryAfterIsBoundedAndUsesOneClockInstant() {
+        var now = java.time.Instant.parse("2026-01-01T00:00:00Z");
+        var hour = java.time.Duration.ofHours(1);
+        var zero = java.time.Duration.ZERO;
+        assertEquals(java.time.Duration.ofSeconds(30), WebhookHttpTransport.parseRetryAfter("30", now));
+        assertEquals(zero, WebhookHttpTransport.parseRetryAfter("-1", now));
+        assertEquals(hour, WebhookHttpTransport.parseRetryAfter("99999", now));
+        assertEquals(java.time.Duration.ofSeconds(45),
+                WebhookHttpTransport.parseRetryAfter("Thu, 1 Jan 2026 00:00:45 GMT", now));
+        assertEquals(zero, WebhookHttpTransport.parseRetryAfter("Wed, 31 Dec 2025 23:59:59 GMT", now));
+        assertEquals(hour, WebhookHttpTransport.parseRetryAfter("Thu, 1 Jan 2026 02:00:00 GMT", now));
+        assertEquals(zero, WebhookHttpTransport.parseRetryAfter("invalid", now));
+    }
+
     @Test void signatureBindsTimestampAndExactBody() {
         byte[] secret = new byte[32];
         String body = "{\"event\":\"created\"}";

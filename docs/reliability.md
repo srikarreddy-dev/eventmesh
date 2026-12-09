@@ -1,4 +1,4 @@
-# Reliability and benchmark evidence (v0.9)
+# Reliability and benchmark evidence
 
 Run only against a disposable localhost Compose deployment, with generated local credentials:
 
@@ -12,6 +12,8 @@ The reliability smoke exercises 24 concurrent requests for one idempotency key (
 Existing PostgreSQL unit/integration tests exercise expired lease reclamation, stale-token fencing, retries, and dead letters. The Compose test is a controlled worker outage, not an in-flight process kill or a database failure. It does not establish exactly-once external side effects.
 
 ## Benchmark
+
+For archived historical CI results, see [benchmark evidence](benchmarks.md).
 
 The standard-library HTTP benchmark measures 100 publish/duplicate pairs at up to eight concurrent clients after five warmup pairs. It uses unique keys per run, checks every response and duplicate identity, and writes a JSON report containing UTC time, Git commit, runner environment, wall-clock request rate, and nearest-rank p50/p95/p99 latencies separately for creation and duplicate requests.
 
