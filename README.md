@@ -6,7 +6,13 @@
 
 EventMesh explores the reliability problems behind asynchronous integrations: duplicate requests, transient failures, retry scheduling, event persistence, and replay-safe processing.
 
-> **Status:** v0.9.0 alpha. The Java core supports local journal storage and a PostgreSQL JDBC event outbox. PostgreSQL workers coordinate using database-backed leases. It is not yet a horizontally scaled broker or a production webhook service.
+> **Status:** v1.0.0 — first stable portfolio release. The Java core supports local journal storage and a PostgreSQL JDBC event outbox. PostgreSQL workers coordinate using database-backed leases. It is not yet a horizontally scaled broker or a production webhook service.
+
+[![CI](https://github.com/srikarreddy-dev/eventmesh/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/srikarreddy-dev/eventmesh/actions/workflows/ci.yml) [![Compose smoke](https://github.com/srikarreddy-dev/eventmesh/actions/workflows/compose.yml/badge.svg?branch=main)](https://github.com/srikarreddy-dev/eventmesh/actions/workflows/compose.yml)
+
+**Start here:** [Architecture](docs/architecture.md) · [Demonstration](docs/demo.md) · [Measured benchmarks](docs/benchmarks.md) · [Security and limitations](SECURITY.md) · [Interview study guide](docs/interview-guide.md) · [Changelog](CHANGELOG.md)
+
+Version 1.0 stabilizes the documented educational/local interfaces; it does not certify the software for production use.
 
 ## Current capabilities
 
@@ -34,6 +40,8 @@ With Docker Compose v2 and Python 3.9+, run `python scripts/devstack.py up`. The
 ## Reliability evidence
 
 The [reliability and benchmark guide](docs/reliability.md) describes concurrent idempotency, controlled worker outage and API restart checks, plus reproducible HTTP benchmark reports uploaded by CI. The tests do not establish exactly-once external delivery or production capacity.
+
+The v0.9 baseline includes two successful 200-request CI workloads: 377–423 HTTP requests/s, p95 31–34 ms, and zero failed correctness checks. See the linked measurements and limitations in [benchmarks](docs/benchmarks.md). These are historical measurements, not a throughput guarantee for v1.0.
 
 ## Quick start
 
@@ -113,7 +121,7 @@ Invoke event-type handler
 - [x] Metrics, tracing, and load-test harness
 - [x] Reproducible local Docker Compose deployment
 - [x] End-to-end reliability checks and automated HTTP benchmark report
-- [ ] v1.0 portfolio release
+- [x] v1.0 portfolio release scope (see release and CI status)
 
 ## Important limitations
 
