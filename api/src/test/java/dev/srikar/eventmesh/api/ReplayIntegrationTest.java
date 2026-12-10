@@ -47,6 +47,32 @@ class ReplayIntegrationTest {
         targets.disable("api-test-tenant",target.id());
     }
 
+    @Test void previewCountsMatchingEnabledTargetsWithoutPublishing() {
+        String tenant = "preview-" + UUID.randomUUID();
+        Instant now = Instant.now();
+        var original = events.publish(new EventRecord(UUID.randomUUID(), tenant,
+                UUID.randomUUID().toString(), "preview.event", "private-payload",
+                EventStatus.PENDING, 0, now, now, null)).event();
+        var exact = targets.create(tenant, "preview.exact", "preview.event");
+        var wildcard = targets.create(tenant, "preview.wildcard", "*");
+        targets.create(tenant, "preview.other", "other.event");
+        var disabled = targets.create(tenant, "preview.disabled", "preview.event");
+        targets.disable(tenant, disabled.id());
+        targets.create("foreign-" + UUID.randomUUID(), "preview.foreign", "preview.event");
+        var preview = replays.preview(tenant, original.id());
+        assertEquals(original.id(), preview.sourceEventId());
+        assertEquals("preview.event", preview.eventType());
+        assertEquals(0L, preview.webhookTargets());
+        assertEquals(2L, preview.kafkaTargets());
+        assertEquals(preview, replays.preview(tenant, original.id()));
+        assertEquals(0, targetStore.countDeliveries(exact.id()));
+        assertEquals(0, targetStore.countDeliveries(wildcard.id()));
+        assertThrows(ReplayNotFoundException.class,
+                () -> replays.preview("foreign-tenant", original.id()));
+        assertThrows(ReplayNotFoundException.class,
+                () -> replays.preview(tenant, UUID.randomUUID()));
+    }
+
     @Test void replayCannotCrossTenantBoundary() {
         Instant now=Instant.now();
         var foreign=events.publish(new EventRecord(UUID.randomUUID(),"foreign-tenant",
