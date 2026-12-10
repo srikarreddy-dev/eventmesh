@@ -77,6 +77,32 @@ public final class ReplayService {
         return new ReplayReview(policy, snapshot, List.copyOf(findings), findings.isEmpty(), false);
     }
 
+    public record ReplayEvidence(ReplayReview review, String sha256) {}
+    public ReplayEvidence replayEvidence(String tenant, UUID eventId, ReplayPolicy policy) {
+        var review = reviewReplay(tenant, eventId, policy);
+        var s = review.preview();
+        return new ReplayEvidence(review, evidenceDigest("eventmesh-replay-v1", tenant,
+                eventId.toString(), s.eventType(), Long.toString(s.webhookTargets()),
+                Long.toString(s.kafkaTargets()), policy.profileId(), Integer.toString(policy.revision()),
+                Long.toString(policy.maxWebhooks()), Long.toString(policy.maxKafka()),
+                Boolean.toString(policy.requireDestination()), Boolean.toString(review.passed()),
+                String.join(",", review.findings())));
+    }
+
+    private static String evidenceDigest(String... fields) {
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            for (String field : fields) {
+                byte[] raw = field.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                digest.update(java.nio.ByteBuffer.allocate(4).putInt(raw.length).array());
+                digest.update(raw);
+            }
+            return java.util.HexFormat.of().formatHex(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException error) {
+            throw new IllegalStateException("SHA-256 unavailable", error);
+        }
+    }
+
     public record DeliveryCount(String channel, String status, long count) { }
     public record DeliverySummary(UUID eventId, List<DeliveryCount> counts) { }
 
