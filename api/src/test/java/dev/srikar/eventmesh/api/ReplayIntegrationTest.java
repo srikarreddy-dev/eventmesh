@@ -64,6 +64,17 @@ class ReplayIntegrationTest {
         assertEquals("preview.event", preview.eventType());
         assertEquals(0L, preview.webhookTargets());
         assertEquals(2L, preview.kafkaTargets());
+        var strict = new ReplayService.ReplayPolicy(1, "ops", 2, 0, 1, true);
+        var review = replays.reviewReplay(tenant, original.id(), strict);
+        assertFalse(review.passed());
+        assertFalse(review.replayAuthorized());
+        assertEquals(java.util.List.of("kafka_limit"), review.findings());
+        var relaxed = new ReplayService.ReplayPolicy(1, "ops", 3, 0, 2, true);
+        assertTrue(replays.reviewReplay(tenant, original.id(), relaxed).passed());
+        assertThrows(ReplayNotFoundException.class,
+                () -> replays.reviewReplay("foreign-tenant", original.id(), relaxed));
+        assertThrows(IllegalArgumentException.class,
+                () -> new ReplayService.ReplayPolicy(2, "ops", 1, 0, 0, true));
         assertEquals(preview, replays.preview(tenant, original.id()));
         assertEquals(0, targetStore.countDeliveries(exact.id()));
         assertEquals(0, targetStore.countDeliveries(wildcard.id()));

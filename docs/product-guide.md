@@ -48,3 +48,7 @@ The existing MIT license continues to apply to the public code and its existing 
 ## Delivery summary preview
 
 Use authenticated `GET /v1/events/{id}/delivery-summary` to retrieve counts by destination channel and delivery status for existing deliveries belonging to the same tenant. An event with no deliveries returns an empty counts array; a missing or other-tenant event returns 404. The query is read-only with a five-second statement timeout and returns no payload, destination address or secret. Counts are a snapshot, not a reservation or confirmation of an external delivery.
+
+## Versioned review policy (local collaboration preview)
+
+Call the Java service `reviewReplay(tenant, eventId, new ReplayPolicy(1, "ops", 2, 0, 1, true))` from a trusted operator context. The typed profile carries schema, ID, revision, maximum webhook and Kafka fan-out and a require-destination flag. Review uses the existing tenant-qualified read-only preview and returns stable findings. It does not authorize replay, enforce limits on the replay endpoint, or reserve destinations. Keep the reviewed profile in source control; HTTP policy distribution is not implemented.
