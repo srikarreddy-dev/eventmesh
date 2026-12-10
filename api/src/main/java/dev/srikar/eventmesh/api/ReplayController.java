@@ -18,6 +18,15 @@ public final class ReplayController {
     }
     public record ReplayResponse(UUID replayRequestId, UUID sourceEventId, UUID replayEventId,
             String eventType, EventStatus status, Instant createdAt, boolean duplicate) { }
+    @GetMapping("/{id}/replay-preview")
+    ReplayService.ReplayPreview preview(@PathVariable("id") UUID id) {
+        try {
+            return replays.preview(identity.tenant(), id);
+        } catch (ReplayNotFoundException missing) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+    }
+
     @PostMapping("/{id}/replay")
     ResponseEntity<ReplayResponse> replay(@PathVariable("id") UUID id,
             @RequestHeader("Idempotency-Key") String key) {
