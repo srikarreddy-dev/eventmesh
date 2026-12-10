@@ -52,3 +52,7 @@ Use authenticated `GET /v1/events/{id}/delivery-summary` to retrieve counts by d
 ## Versioned review policy (local collaboration preview)
 
 Call the Java service `reviewReplay(tenant, eventId, new ReplayPolicy(1, "ops", 2, 0, 1, true))` from a trusted operator context. The typed profile carries schema, ID, revision, maximum webhook and Kafka fan-out and a require-destination flag. Review uses the existing tenant-qualified read-only preview and returns stable findings. It does not authorize replay, enforce limits on the replay endpoint, or reserve destinations. Keep the reviewed profile in source control; HTTP policy distribution is not implemented.
+
+## Audit evidence preview
+
+Call `replayEvidence(tenant, eventId, policy)` in a trusted service context. SHA-256 binds tenant, event identity/type, counts, policy and advisory decision. No event publication, reservation or payload access. It is not an authenticated operator record or proof of external effects. Length-prefixed UTF-8 fields are hashed; retain the digest independently. Not signed or immutable logging.

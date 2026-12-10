@@ -71,6 +71,13 @@ class ReplayIntegrationTest {
         assertEquals(java.util.List.of("kafka_limit"), review.findings());
         var relaxed = new ReplayService.ReplayPolicy(1, "ops", 3, 0, 2, true);
         assertTrue(replays.reviewReplay(tenant, original.id(), relaxed).passed());
+        var evidence = replays.replayEvidence(tenant, original.id(), strict);
+        assertEquals(evidence, replays.replayEvidence(tenant, original.id(), strict));
+        assertNotEquals(evidence.sha256(), replays.replayEvidence(tenant, original.id(), relaxed).sha256());
+        assertFalse(evidence.review().replayAuthorized());
+        assertEquals(0, targetStore.countDeliveries(exact.id()));
+        assertThrows(ReplayNotFoundException.class,
+                () -> replays.replayEvidence("foreign-tenant", original.id(), strict));
         assertThrows(ReplayNotFoundException.class,
                 () -> replays.reviewReplay("foreign-tenant", original.id(), relaxed));
         assertThrows(IllegalArgumentException.class,
