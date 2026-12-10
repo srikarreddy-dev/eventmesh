@@ -54,6 +54,29 @@ public final class ReplayService {
         }
     }
 
+    public record ReplayPolicy(int schemaVersion, String profileId, int revision,
+            long maxWebhooks, long maxKafka, boolean requireDestination) {
+        public ReplayPolicy {
+            if (schemaVersion != 1 || profileId == null || !profileId.matches("[A-Za-z0-9_-]{1,64}")
+                    || revision < 1 || maxWebhooks < 0 || maxKafka < 0) {
+                throw new IllegalArgumentException("invalid replay policy");
+            }
+        }
+    }
+    public record ReplayReview(ReplayPolicy policy, ReplayPreview preview,
+            List<String> findings, boolean passed, boolean replayAuthorized) { }
+
+    /** Advisory review of one tenant-qualified snapshot; never publishes or reserves targets. */
+    public ReplayReview reviewReplay(String tenant, UUID eventId, ReplayPolicy policy) {
+        var snapshot = preview(tenant, eventId);
+        var findings = new ArrayList<String>();
+        if (snapshot.webhookTargets() > policy.maxWebhooks()) findings.add("webhook_limit");
+        if (snapshot.kafkaTargets() > policy.maxKafka()) findings.add("kafka_limit");
+        if (policy.requireDestination() && snapshot.webhookTargets() == 0
+                && snapshot.kafkaTargets() == 0) findings.add("no_destination");
+        return new ReplayReview(policy, snapshot, List.copyOf(findings), findings.isEmpty(), false);
+    }
+
     public record DeliveryCount(String channel, String status, long count) { }
     public record DeliverySummary(UUID eventId, List<DeliveryCount> counts) { }
 
