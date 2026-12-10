@@ -9,6 +9,8 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.springframework.stereotype.Service;
@@ -49,6 +51,50 @@ public final class ReplayService {
             }
         } catch (SQLException error) {
             throw new IllegalStateException("Event replay preview failed", error);
+        }
+    }
+
+    public record DeliveryCount(String channel, String status, long count) { }
+    public record DeliverySummary(UUID eventId, List<DeliveryCount> counts) { }
+
+    /** Read-only status totals for destinations belonging to the event tenant. */
+    public DeliverySummary deliverySummary(String tenant, UUID eventId) {
+        try (Connection connection = source.getConnection();
+                var statement = connection.prepareStatement("""
+                        WITH selected AS (
+                            SELECT id, tenant_id FROM eventmesh_events WHERE tenant_id=? AND id=?
+                        ), grouped AS (
+                            SELECT 'webhook' AS channel, d.status AS status, count(*) AS total
+                            FROM selected e JOIN eventmesh_webhook_deliveries d ON d.event_id=e.id
+                            JOIN eventmesh_webhook_subscriptions s
+                              ON s.id=d.subscription_id AND s.tenant_id=e.tenant_id
+                            GROUP BY d.status
+                            UNION ALL
+                            SELECT 'kafka' AS channel, d.status AS status, count(*) AS total
+                            FROM selected e JOIN eventmesh_kafka_deliveries d ON d.event_id=e.id
+                            JOIN eventmesh_kafka_targets t
+                              ON t.id=d.target_id AND t.tenant_id=e.tenant_id
+                            GROUP BY d.status
+                        )
+                        SELECT e.id, g.channel, g.status, g.total
+                        FROM selected e LEFT JOIN grouped g ON true
+                        ORDER BY g.channel, g.status
+                        """)) {
+            statement.setString(1, tenant);
+            statement.setObject(2, eventId);
+            statement.setQueryTimeout(5);
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) throw new ReplayNotFoundException();
+                var counts = new ArrayList<DeliveryCount>();
+                do {
+                    String channel = rows.getString("channel");
+                    if (channel != null) counts.add(new DeliveryCount(
+                            channel, rows.getString("status"), rows.getLong("total")));
+                } while (rows.next());
+                return new DeliverySummary(eventId, List.copyOf(counts));
+            }
+        } catch (SQLException error) {
+            throw new IllegalStateException("Delivery summary failed", error);
         }
     }
 
