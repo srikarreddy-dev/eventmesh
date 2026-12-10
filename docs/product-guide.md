@@ -1,0 +1,50 @@
+# eventmesh — product guide and edition specification
+
+**Status: public engineering preview.** Reliable event ingestion and integration diagnostics. Intended audience: Integration engineers validating PostgreSQL-backed delivery and replay semantics. No paid edition is currently available. Community and merged preview features are implemented; the remaining edition rows are requirements, not shipped functionality.
+
+## Get started
+
+Java 17+; PostgreSQL for HTTP and destination workflows; follow [deployment](deployment.md) and [demo](demo.md).
+
+### First workflow
+
+Publish a synthetic event using the authenticated API. Send `GET /v1/events/{id}/replay-preview` with the existing authenticated tenant context. Inspect `webhookTargets` and `kafkaTargets`; 404 hides other-tenant or missing sources. A preview performs no replay. Use the existing replay endpoint only when intentionally publishing a new event identity.
+
+### Verification and troubleshooting
+
+- Reproduce the repository's README test commands on your checked-out revision.
+- Historical CI for the merged foundation: [workflow 48638791255](https://github.com/srikarreddy-dev/eventmesh/actions/runs/48638791255). This is evidence for that revision, not a warranty of future builds.
+- Start with synthetic inputs, keep credentials out of source and issue reports, and retain the revision, configuration and sanitized error output when filing a bug.
+- If analysis fails or output is incomplete, do not treat an absent finding as proof of safety.
+
+Reference material: [Replay preview](replay-preview.md), [replay semantics](kafka-replay.md), [architecture](architecture.md).
+
+## Edition boundaries and acceptance criteria
+
+| Edition | Scope | Status and required evidence |
+|---|---|---|
+| Community | Existing documented core | Available from repository; follow current version and limitations |
+| Pro | Tenant-qualified replay preview and delivery status totals; bounded delivery history and controlled replay planning | First capability available as public preview; remaining work requires documented interface, positive/negative regression tests, clean-install verification and versioned export |
+| Team | Scoped operator roles, shared runbooks and approval records | Planned; demonstrate two authorized users, denied cross-scope access, configuration versioning and conflict behavior |
+| Enterprise | External identity provider, durable audit and verified recovery/retention controls | Planned; threat model, least privilege, retention/recovery tests, independent review and support terms required |
+| Commercial/OEM | Separately negotiated support, integration or future proprietary add-ons | Not offered; ownership, dependency review and written agreement required |
+
+## Operational and security limits
+
+At-least-once external effects; no exactly-once claim or guarantee that preview counts remain unchanged. Use trusted local inputs and follow the repository's security boundaries. No service-level agreement, hosted operation, compliance certification or production readiness is promised.
+
+## Licensing and distribution
+
+The existing MIT license continues to apply to the public code and its existing grants. Do not move already-published features behind an exclusive proprietary grant or imply that a paid key is needed to exercise MIT rights. A future paid offer may sell support, managed services, or separately developed proprietary add-ons after ownership and dependency review. No new license, price, entitlement service, checkout or billing system is authorized by this guide. Keep license verification and legal terms separate from runtime configuration.
+
+## Release checklist
+
+- [ ] Complete remaining Pro scope and end-to-end acceptance tests.
+- [ ] Complete Team and Enterprise controls; verify isolation and audit claims.
+- [ ] Record ownership and third-party notices; obtain maintainer approval of any commercial terms.
+- [ ] Publish versioned package, reproducible setup, migration/rollback notes and support/security contact process.
+- [ ] Independently review release; do not market unfinished features as available.
+
+## Delivery summary preview
+
+Use authenticated `GET /v1/events/{id}/delivery-summary` to retrieve counts by destination channel and delivery status for existing deliveries belonging to the same tenant. An event with no deliveries returns an empty counts array; a missing or other-tenant event returns 404. The query is read-only with a five-second statement timeout and returns no payload, destination address or secret. Counts are a snapshot, not a reservation or confirmation of an external delivery.

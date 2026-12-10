@@ -27,6 +27,15 @@ public final class ReplayController {
         }
     }
 
+    @GetMapping("/{id}/delivery-summary")
+    ReplayService.DeliverySummary deliverySummary(@PathVariable("id") UUID id) {
+        try {
+            return replays.deliverySummary(identity.tenant(), id);
+        } catch (ReplayNotFoundException missing) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+    }
+
     @PostMapping("/{id}/replay")
     ResponseEntity<ReplayResponse> replay(@PathVariable("id") UUID id,
             @RequestHeader("Idempotency-Key") String key) {

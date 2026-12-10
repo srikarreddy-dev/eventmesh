@@ -73,6 +73,29 @@ class ReplayIntegrationTest {
                 () -> replays.preview(tenant, UUID.randomUUID()));
     }
 
+    @Test void deliverySummaryReportsOnlyOwnedDestinationCounts() {
+        String tenant = "summary-" + UUID.randomUUID();
+        Instant now = Instant.now();
+        var original = events.publish(new EventRecord(UUID.randomUUID(), tenant,
+                UUID.randomUUID().toString(), "summary.event", "private-payload",
+                EventStatus.PENDING, 0, now, now, null)).event();
+        assertTrue(replays.deliverySummary(tenant, original.id()).counts().isEmpty());
+        var target = targets.create(tenant, "summary.exact", "summary.event");
+        targets.create("foreign-" + UUID.randomUUID(), "summary.foreign", "summary.event");
+        var replayed = replays.replay(tenant, original.id(), "summary-" + UUID.randomUUID());
+        var summary = replays.deliverySummary(tenant, replayed.replayEvent().id());
+        assertEquals(replayed.replayEvent().id(), summary.eventId());
+        assertEquals(1, summary.counts().size());
+        assertEquals("kafka", summary.counts().get(0).channel());
+        assertEquals(1L, summary.counts().get(0).count());
+        assertEquals(1, targetStore.countDeliveries(target.id()));
+        assertThrows(ReplayNotFoundException.class,
+                () -> replays.deliverySummary("foreign-tenant", replayed.replayEvent().id()));
+        assertThrows(ReplayNotFoundException.class,
+                () -> replays.deliverySummary(tenant, UUID.randomUUID()));
+        targets.disable(tenant, target.id());
+    }
+
     @Test void replayCannotCrossTenantBoundary() {
         Instant now=Instant.now();
         var foreign=events.publish(new EventRecord(UUID.randomUUID(),"foreign-tenant",

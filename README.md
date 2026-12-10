@@ -1,5 +1,7 @@
 # EventMesh
 
+[Product guide and edition roadmap](docs/product-guide.md) — current features, usage, limits and planned commercial tiers.
+
 > This is an AI-assisted portfolio project. Implemented capabilities and planned work are identified separately below.
 
 **A durable event-ingestion and delivery engine with idempotency, retries, and a dead-letter path.**
