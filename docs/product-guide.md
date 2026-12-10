@@ -24,7 +24,7 @@ Reference material: [Replay preview](replay-preview.md), [replay semantics](kafk
 | Edition | Scope | Status and required evidence |
 |---|---|---|
 | Community | Existing documented core | Available from repository; follow current version and limitations |
-| Pro | Tenant-qualified replay preview; Bounded delivery diagnostics and controlled replay planning | First capability available as public preview; remaining work requires documented interface, positive/negative regression tests, clean-install verification and versioned export |
+| Pro | Tenant-qualified replay preview and delivery status totals; bounded delivery history and controlled replay planning | First capability available as public preview; remaining work requires documented interface, positive/negative regression tests, clean-install verification and versioned export |
 | Team | Scoped operator roles, shared runbooks and approval records | Planned; demonstrate two authorized users, denied cross-scope access, configuration versioning and conflict behavior |
 | Enterprise | External identity provider, durable audit and verified recovery/retention controls | Planned; threat model, least privilege, retention/recovery tests, independent review and support terms required |
 | Commercial/OEM | Separately negotiated support, integration or future proprietary add-ons | Not offered; ownership, dependency review and written agreement required |
@@ -44,3 +44,7 @@ The existing MIT license continues to apply to the public code and its existing 
 - [ ] Record ownership and third-party notices; obtain maintainer approval of any commercial terms.
 - [ ] Publish versioned package, reproducible setup, migration/rollback notes and support/security contact process.
 - [ ] Independently review release; do not market unfinished features as available.
+
+## Delivery summary preview
+
+Use authenticated `GET /v1/events/{id}/delivery-summary` to retrieve counts by destination channel and delivery status for existing deliveries belonging to the same tenant. An event with no deliveries returns an empty counts array; a missing or other-tenant event returns 404. The query is read-only with a five-second statement timeout and returns no payload, destination address or secret. Counts are a snapshot, not a reservation or confirmation of an external delivery.
