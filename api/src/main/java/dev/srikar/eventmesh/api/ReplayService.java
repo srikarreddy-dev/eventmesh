@@ -22,6 +22,36 @@ public final class ReplayService {
         this.source = source; this.events = events; this.metrics = metrics;
     }
 
+    public record ReplayPreview(UUID sourceEventId, String eventType,
+            long webhookTargets, long kafkaTargets) { }
+
+    /** Read-only estimate using one statement snapshot and the publication matching rules. */
+    public ReplayPreview preview(String tenant, UUID sourceEventId) {
+        try (Connection connection = source.getConnection();
+                var statement = connection.prepareStatement("""
+                        SELECT e.id, e.event_type,
+                            (SELECT count(*) FROM eventmesh_webhook_subscriptions w
+                             WHERE w.tenant_id=e.tenant_id AND w.enabled=true
+                               AND (w.event_type=e.event_type OR w.event_type='*')) AS webhooks,
+                            (SELECT count(*) FROM eventmesh_kafka_targets k
+                             WHERE k.tenant_id=e.tenant_id AND k.enabled=true
+                               AND (k.event_type=e.event_type OR k.event_type='*')) AS kafka
+                        FROM eventmesh_events e WHERE e.tenant_id=? AND e.id=?
+                        """)) {
+            statement.setString(1, tenant);
+            statement.setObject(2, sourceEventId);
+            statement.setQueryTimeout(5);
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) throw new ReplayNotFoundException();
+                return new ReplayPreview(rows.getObject("id", UUID.class),
+                        rows.getString("event_type"), rows.getLong("webhooks"),
+                        rows.getLong("kafka"));
+            }
+        } catch (SQLException error) {
+            throw new IllegalStateException("Event replay preview failed", error);
+        }
+    }
+
     /** Re-publishes the original payload as a new event identity with an auditable request key. */
     public ReplayResult replay(String tenant, UUID sourceEventId, String idempotencyKey) {
         return metrics.observe("eventmesh.event.replay", "operation", "replay",
