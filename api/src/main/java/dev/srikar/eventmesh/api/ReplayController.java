@@ -36,6 +36,18 @@ public final class ReplayController {
         }
     }
 
+    @GetMapping("/{id}/replay-history")
+    ReplayService.ReplayHistory history(@PathVariable("id") UUID id,
+            @RequestParam(defaultValue="20") int limit) {
+        try {
+            return replays.history(identity.tenant(), id, limit);
+        } catch (IllegalArgumentException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        } catch (ReplayNotFoundException missing) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+    }
+
     @PostMapping("/{id}/replay")
     ResponseEntity<ReplayResponse> replay(@PathVariable("id") UUID id,
             @RequestHeader("Idempotency-Key") String key) {
