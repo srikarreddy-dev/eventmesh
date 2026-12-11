@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -39,6 +41,8 @@ jobs:
       EVENTMESH_DB_PASSWORD: test-only-password
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -56,3 +60,21 @@ jobs:
           gradle-version: '8.14.3'
       - name: Test HTTP API and package service
         run: gradle --no-daemon :api:test :api:bootJar
+
+  source-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/test_release_inventory.py
+      - run: python3 tools/release_inventory.py > "$RUNNER_TEMP/source-inventory.json"
+      - run: python3 tools/release_inventory.py --verify "$RUNNER_TEMP/source-inventory.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-inventory
+          path: ${{ runner.temp }}/source-inventory.json
+          if-no-files-found: error
