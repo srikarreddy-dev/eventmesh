@@ -147,6 +147,50 @@ public final class ReplayService {
         }
     }
 
+    public record ReplayHistoryEntry(UUID requestId, UUID replayEventId, Instant createdAt,
+            Instant completedAt) { }
+    public record ReplayHistory(UUID sourceEventId, List<ReplayHistoryEntry> entries, boolean truncated) { }
+
+    /** Bounded tenant-qualified audit metadata; no idempotency keys or event payloads. */
+    public ReplayHistory history(String tenant, UUID sourceEventId, int limit) {
+        if (limit < 1 || limit > 100) throw new IllegalArgumentException("limit must be 1..100");
+        try (Connection connection = source.getConnection();
+                var statement = connection.prepareStatement("""
+                        SELECT e.id AS source_id, r.id AS request_id, r.replay_event_id,
+                               r.created_at, r.completed_at
+                        FROM eventmesh_events e
+                        LEFT JOIN eventmesh_replay_requests r
+                          ON r.tenant_id=e.tenant_id AND r.source_event_id=e.id
+                        WHERE e.tenant_id=? AND e.id=?
+                        ORDER BY r.created_at DESC, r.id DESC
+                        LIMIT ?
+                        """)) {
+            statement.setString(1, tenant);
+            statement.setObject(2, sourceEventId);
+            statement.setInt(3, limit + 1);
+            statement.setQueryTimeout(5);
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) throw new ReplayNotFoundException();
+                var entries = new ArrayList<ReplayHistoryEntry>();
+                do {
+                    UUID requestId = rows.getObject("request_id", UUID.class);
+                    if (requestId != null) {
+                        var completed = rows.getObject("completed_at", OffsetDateTime.class);
+                        entries.add(new ReplayHistoryEntry(requestId,
+                                rows.getObject("replay_event_id", UUID.class),
+                                rows.getObject("created_at", OffsetDateTime.class).toInstant(),
+                                completed == null ? null : completed.toInstant()));
+                    }
+                } while (rows.next());
+                boolean truncated = entries.size() > limit;
+                return new ReplayHistory(sourceEventId,
+                        List.copyOf(entries.subList(0, Math.min(limit, entries.size()))), truncated);
+            }
+        } catch (SQLException error) {
+            throw new IllegalStateException("Replay history failed", error);
+        }
+    }
+
     /** Re-publishes the original payload as a new event identity with an auditable request key. */
     public ReplayResult replay(String tenant, UUID sourceEventId, String idempotencyKey) {
         return metrics.observe("eventmesh.event.replay", "operation", "replay",

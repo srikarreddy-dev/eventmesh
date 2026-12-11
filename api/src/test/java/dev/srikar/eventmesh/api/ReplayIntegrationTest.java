@@ -114,6 +114,27 @@ class ReplayIntegrationTest {
         targets.disable(tenant, target.id());
     }
 
+    @Test void replayHistoryIsBoundedAndTenantScoped() {
+        String tenant = "history-" + UUID.randomUUID();
+        Instant now = Instant.now();
+        var original = events.publish(new EventRecord(UUID.randomUUID(), tenant,
+                UUID.randomUUID().toString(), "history.event", "private-payload",
+                EventStatus.PENDING, 0, now, now, null)).event();
+        assertTrue(replays.history(tenant, original.id(), 20).entries().isEmpty());
+        var first = replays.replay(tenant, original.id(), "history-first");
+        var second = replays.replay(tenant, original.id(), "history-second");
+        var all = replays.history(tenant, original.id(), 20);
+        assertEquals(2, all.entries().size());
+        assertFalse(all.truncated());
+        assertTrue(all.entries().stream().anyMatch(row -> row.requestId().equals(first.replayRequestId())));
+        assertTrue(all.entries().stream().anyMatch(row -> row.replayEventId().equals(second.replayEvent().id())));
+        assertEquals(1, replays.history(tenant, original.id(), 1).entries().size());
+        assertTrue(replays.history(tenant, original.id(), 1).truncated());
+        assertThrows(ReplayNotFoundException.class,
+                () -> replays.history("foreign-tenant", original.id(), 20));
+        assertThrows(IllegalArgumentException.class, () -> replays.history(tenant, original.id(), 101));
+    }
+
     @Test void replayCannotCrossTenantBoundary() {
         Instant now=Instant.now();
         var foreign=events.publish(new EventRecord(UUID.randomUUID(),"foreign-tenant",
