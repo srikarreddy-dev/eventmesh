@@ -56,3 +56,7 @@ Call the Java service `reviewReplay(tenant, eventId, new ReplayPolicy(1, "ops", 
 ## Audit evidence preview
 
 Call `replayEvidence(tenant, eventId, policy)` in a trusted service context. SHA-256 binds tenant, event identity/type, counts, policy and advisory decision. No event publication, reservation or payload access. It is not an authenticated operator record or proof of external effects. Length-prefixed UTF-8 fields are hashed; retain the digest independently. Not signed or immutable logging.
+
+## Release source inventory
+
+Run `python3 tools/release_inventory.py > /tmp/source-inventory.json` from a clean repository root and `python3 tools/release_inventory.py --verify /tmp/source-inventory.json` against the same revision. CI tests the inventory tool and archives a bounded, deterministic manifest of tracked regular files, Git blob IDs and SHA-256 hashes of checkout bytes. Dirty tracked files and unsupported file types fail closed; untracked files are intentionally excluded. This requires a trusted checkout with no concurrent writer, and line-ending conversion can change hashes. It is a source inventory, not a dependency SBOM, signed provenance, reproducible binary build or security certification. Retain the manifest independently.
